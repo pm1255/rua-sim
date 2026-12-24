@@ -53,6 +53,13 @@ class PandaWorkcell:
         self.data = mj.MjData(self.model)
         self.reference = reference
         self._camera = None
+        # Reuse IK workspaces across action calls. Creating MjData and Jacobian
+        # arrays in every IK solve shows up in high-throughput rollouts.
+        self._ik_probe = mj.MjData(self.model)
+        self._ik_jacp = np.zeros((3, self.model.nv), dtype=float)
+        self._ik_jacr = np.zeros((3, self.model.nv), dtype=float)
+        self._ik_eye = np.eye(3, dtype=float)
+        self._ctrl_buffer = np.empty(8, dtype=float)
         self._site = self.model.site("tcp").id
         self._cube = self.model.geom("cube").id
         # The long finger collision bars make first contact, while the dark
@@ -124,7 +131,7 @@ class PandaWorkcell:
         if target.shape != (3,) or not np.isfinite(target).all():
             raise ValueError("target must be a finite XYZ vector")
         q = np.array(self.data.qpos[:7] if seed is None else seed, dtype=float)
-        probe = mj.MjData(self.model)
+        probe = self._ik_probe
         for _ in range(80):
             probe.qpos[:7] = q
             probe.qpos[9:16] = self.data.qpos[9:16]
@@ -132,30 +139,32 @@ class PandaWorkcell:
             err = target - probe.site(self._site).xpos
             if np.linalg.norm(err) < 5e-5:
                 return q
-            jacp = np.zeros((3, self.model.nv))
-            jacr = np.zeros((3, self.model.nv))
-            mj.mj_jacSite(self.model, probe, jacp, jacr, self._site)
-            j = jacp[:, :7]
+            mj.mj_jacSite(
+                self.model, probe, self._ik_jacp, self._ik_jacr, self._site
+            )
+            j = self._ik_jacp[:, :7]
             # Damped least squares avoids violent jumps near a singular pose.
-            dq = j.T @ np.linalg.solve(j @ j.T + 2e-4 * np.eye(3), err)
+            dq = j.T @ np.linalg.solve(j @ j.T + 2e-4 * self._ik_eye, err)
             q = np.clip(
                 q + 0.85 * dq, self.model.jnt_range[:7, 0], self.model.jnt_range[:7, 1]
             )
         raise ValueError(f"Target is outside Panda workspace: {target.tolist()}")
 
-    def _execute(self, target, duration, gap=None):
+    def _execute(self, target, duration, gap=None, *, return_state=True):
         if not np.isfinite(duration) or not 0.01 <= duration <= 10:
             raise ValueError("Duration must be in [0.01, 10] seconds")
         if gap is None:
             gap = self.command[7]
         q_target = self.inverse_kinematics(target)
         q_start = np.asarray(self.command[:7])
+        q_delta = q_target - q_start
         n = ceil(duration * 100)
         for index in range(1, n + 1):
             t = index / n
             s = t * t * t * (10 + t * (-15 + 6 * t))
-            ctrl = np.concatenate((q_start + s * (q_target - q_start), [gap]))
-            self.data.ctrl[:8] = ctrl
+            self._ctrl_buffer[:7] = q_start + s * q_delta
+            self._ctrl_buffer[7] = gap
+            self.data.ctrl[:8] = self._ctrl_buffer
             if self.reference:
                 for _ in range(5):
                     mj.mj_step(self.model, self.data)
@@ -173,40 +182,44 @@ class PandaWorkcell:
                     if b == self._cube:
                         touched.add(self.model.geom_bodyid[a])
                 self.lifted = self._finger_bodies <= touched
-        mj.mj_forward(self.model, self.data)
         self.command = (*q_target, float(gap))
         self.turns += 1
         if self.data.warning.number.any() or not np.isfinite(self.data.qpos).all():
             raise RuntimeError("Panda simulation became unstable")
-        return self.state()
+        return self.state() if return_state else None
 
-    def move_to(self, x, y, z, duration=None):
+    def move_to(self, x, y, z, duration=None, *, return_state=True):
         target = np.array([x, y, z], dtype=float)
         if duration is None:
             duration = max(
                 0.3, 2 * np.linalg.norm(target - self.data.site(self._site).xpos)
             )
-        return self._execute(target, duration)
+        return self._execute(target, duration, return_state=return_state)
 
-    def grip(self, close=True, duration=0.20):
+    def grip(self, close=True, duration=0.20, *, return_state=True):
         return self._execute(
-            self.data.site(self._site).xpos, duration, CLOSED if close else OPEN
+            self.data.site(self._site).xpos,
+            duration,
+            CLOSED if close else OPEN,
+            return_state=return_state,
         )
 
-    def wait(self, seconds=0.12):
-        return self._execute(self.data.site(self._site).xpos, seconds)
+    def wait(self, seconds=0.12, *, return_state=True):
+        return self._execute(
+            self.data.site(self._site).xpos, seconds, return_state=return_state
+        )
 
-    def execute(self, action):
+    def execute(self, action, *, return_state=True):
         if not isinstance(action, dict):
             raise ValueError("Expected a tool call dictionary")
         args = action.copy()
         tool = args.pop("tool", None)
         if tool == "move_to":
-            return self.move_to(**args)
+            return self.move_to(**args, return_state=return_state)
         if tool in ("open", "close"):
-            return self.grip(close=tool == "close", **args)
+            return self.grip(close=tool == "close", **args, return_state=return_state)
         if tool == "wait":
-            return self.wait(**args)
+            return self.wait(**args, return_state=return_state)
         raise ValueError(f"Unknown tool: {tool}")
 
     def observe(
@@ -220,6 +233,16 @@ class PandaWorkcell:
             **self.state(),
             **self._camera.capture(self.data, camera, width, height, depth, mode),
         }
+
+    def prefetch_cameras(
+        self, cameras=("front", "top"), *, width=384, height=288
+    ):
+        """Pre-render fixed-camera backgrounds for later layered observations."""
+        from .camera import Camera
+
+        if self._camera is None:
+            self._camera = Camera(self.model)
+        return self._camera.prefetch(self.data, cameras, width, height)
 
     def close(self):
         if self._camera is not None:

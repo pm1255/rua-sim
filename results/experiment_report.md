@@ -36,6 +36,38 @@ The same Panda task, action sequence, model geometry, episode count, and worker 
 
 The 12-thread result is lower because the container reaches CPU contention. The ablation shows why RUA-Sim is faster. Sleep contributes most of the gain at 1 and 4 workers, while native multi-step stepping becomes more important at 12 workers. The active-region query is not included in this headline because the current implementation is conservative and does not yet change collision filtering.
 
+### v0.3.1 low-risk fast path
+
+The optimized run reuses Panda IK workspaces and control buffers, avoids a
+per-action state copy in rollout workers, and removes one redundant final
+forward pass. The comparison still uses the same 12-CPU-thread container,
+Panda geometry, seeds, action sequence, and three repeats. Every row completed
+all episodes successfully.
+
+| Worker threads | MuJoCo original episodes/s | RUA-Sim episodes/s | RUA-Sim speedup | Success |
+|---:|---:|---:|---:|---:|
+| 1 | 5.01 | 14.50 | **2.90x** | 100% / 100% |
+| 4 | 19.30 | 52.07 | **2.70x** | 100% / 100% |
+| 12 | 28.38 | 40.57 | **1.43x** | 100% / 100% |
+
+The no-sleep native MuJoCo ablation reaches 49.93 episodes/s at 12 workers,
+which shows that sleep is less helpful after the CPU is saturated. The result
+does not support a general 10x or 100x CPU claim. Large batched GPU workloads
+remain the route to much higher throughput, while online single-task control
+is limited by contact solving, Python scheduling, and observation transfer.
+
+Raw data is in
+[`experiment_rua_vs_mujoco_optimized.json`](experiment_rua_vs_mujoco_optimized.json).
+
+### Safe observation prefetch
+
+`Workcell.prefetch_cameras()` and `PandaWorkcell.prefetch_cameras()` fill the
+static background cache for fixed cameras before an agent requests its first
+image. Later `layered` observations redraw dynamic bodies and composite them
+over the cached background. Moving wrist cameras are skipped because their
+background changes with pose. The cache is bounded to six camera-resolution
+keys per environment.
+
 ## Parallel resource-matched comparison
 
 The first GPU benchmark used a serial CPU loop over all worlds. A second benchmark now uses MuJoCo's official `mujoco.batch.Batch` with persistent CPU threads on the same host. The container has a 12-CPU affinity set, even though the host exposes 192 logical CPUs.

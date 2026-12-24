@@ -48,3 +48,11 @@ def test_depth_shadows_and_multiple_contexts():
             full["rgb"], env.observe("top", mode="full")["rgb"]
         )
     assert env._camera is None
+
+
+def test_prefetch_fixed_camera_layers():
+    with Workcell() as env:
+        assert env.prefetch_cameras(("front", "side", "top")) == 3
+        image = env.observe("front", mode="layered", depth=True)
+        assert image["rgb"].shape == (288, 384, 3)
+        assert env._camera.hits == 1 and env._camera.misses == 3

@@ -206,6 +206,16 @@ class Workcell:
             **self._camera.capture(self.data, camera, width, height, depth, mode),
         }
 
+    def prefetch_cameras(
+        self, cameras=("front", "top"), *, width=384, height=288
+    ):
+        """Pre-render fixed-camera backgrounds for later layered observations."""
+        from .camera import Camera
+
+        if self._camera is None:
+            self._camera = Camera(self.model)
+        return self._camera.prefetch(self.data, cameras, width, height)
+
     def close(self):
         if self._camera is not None:
             self._camera.close()

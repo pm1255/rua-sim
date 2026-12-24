@@ -36,6 +36,13 @@ def test_panda_native_multistep_matches_reference():
     assert fast.metrics()["success"] == reference.metrics()["success"]
 
 
+def test_panda_execute_fast_path_skips_state_copy():
+    env = PandaWorkcell(seed=0)
+    action = panda_pick_and_place(env)[0]
+    assert env.execute(action, return_state=False) is None
+    assert env.turns == 1 and env.data.time > 0
+
+
 def test_panda_snapshot_branch():
     env = PandaWorkcell()
     plan = panda_pick_and_place(env)

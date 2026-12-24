@@ -1,0 +1,266 @@
+"""Optional adapters for LIBERO environments and pi05-style policies.
+
+The base RUA-Sim install does not import LIBERO, OpenPI, or PyTorch. Those
+packages are loaded only when an adapter is constructed, so physics-only users
+keep the small dependency surface and fast process startup.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import importlib
+import inspect
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+
+class OptionalDependencyError(RuntimeError):
+    """Raised when an optional LIBERO or policy dependency is unavailable."""
+
+
+def load_callable(spec: str) -> Callable[..., Any]:
+    """Load ``module:attribute`` and verify that it is callable."""
+    if not isinstance(spec, str) or ":" not in spec:
+        raise ValueError("Expected a callable spec in the form module:attribute")
+    module_name, attribute = spec.split(":", 1)
+    if not module_name or not attribute:
+        raise ValueError("Expected a callable spec in the form module:attribute")
+    try:
+        module = importlib.import_module(module_name)
+    except ImportError as exc:
+        raise OptionalDependencyError(
+            f"Cannot import {module_name!r}. Install the optional LIBERO/pi05 "
+            "dependencies or use a local factory module."
+        ) from exc
+    value: Any = module
+    for name in attribute.split("."):
+        value = getattr(value, name)
+    if not callable(value):
+        raise TypeError(f"{spec!r} does not refer to a callable")
+    return value
+
+
+def _call_factory(factory: Callable[..., Any], **kwargs):
+    """Call a user factory while accepting factories with smaller signatures."""
+    try:
+        signature = inspect.signature(factory)
+    except (TypeError, ValueError):
+        return factory(**kwargs)
+    accepted = {
+        key: value
+        for key, value in kwargs.items()
+        if key in signature.parameters or any(
+            parameter.kind == inspect.Parameter.VAR_KEYWORD
+            for parameter in signature.parameters.values()
+        )
+    }
+    return factory(**accepted)
+
+
+def make_libero_env(
+    suite: str = "libero_10",
+    task_id: int = 0,
+    *,
+    seed: int | None = None,
+    camera_height: int = 256,
+    camera_width: int = 256,
+    render_mode: str | None = None,
+    env_factory: Callable[..., Any] | None = None,
+    **kwargs,
+):
+    """Construct a LIBERO task or delegate construction to ``env_factory``.
+
+    The default follows the public LIBERO task-suite layout. A factory is
+    recommended for forks that expose a different environment constructor.
+    """
+    if env_factory is not None:
+        return _call_factory(
+            env_factory,
+            suite=suite,
+            task_id=task_id,
+            seed=seed,
+            camera_height=camera_height,
+            camera_width=camera_width,
+            render_mode=render_mode,
+            **kwargs,
+        )
+    try:
+        from libero.libero import benchmark
+        from libero.libero.envs import OffScreenRenderEnv
+    except ImportError as exc:
+        raise OptionalDependencyError(
+            "LIBERO is not installed. Install the LIBERO environment in the "
+            "evaluation container or pass a project-specific --env-factory."
+        ) from exc
+    suites = benchmark.get_benchmark_dict()
+    if suite not in suites:
+        raise KeyError(f"Unknown LIBERO suite {suite!r}. Available: {sorted(suites)}")
+    task_suite = suites[suite]()
+    if not 0 <= task_id < task_suite.n_tasks:
+        raise IndexError(f"task_id {task_id} outside suite with {task_suite.n_tasks} tasks")
+    task = task_suite.get_task(task_id)
+    bddl = Path(task.problem_folder) / task.bddl_file
+    options = {
+        "bddl_file_name": str(bddl),
+        "camera_heights": camera_height,
+        "camera_widths": camera_width,
+    }
+    if render_mode is not None:
+        options["render_mode"] = render_mode
+    options.update(kwargs)
+    env = OffScreenRenderEnv(**options)
+    if seed is not None:
+        try:
+            env.seed(seed)
+        except AttributeError:
+            pass
+    return env
+
+
+class LiberoEnvAdapter:
+    """Normalize common Gym and LIBERO reset/step protocols."""
+
+    def __init__(self, env: Any, *, task_id: int | None = None, task_name: str = ""):
+        self.env = env
+        self.task_id = task_id
+        self.task_name = task_name
+        self._observation = None
+        self._last_info: dict[str, Any] = {}
+        self._last_reward = 0.0
+        self._last_success = False
+
+    @property
+    def action_space(self):
+        return getattr(self.env, "action_space", None)
+
+    @property
+    def observation_space(self):
+        return getattr(self.env, "observation_space", None)
+
+    def reset(self, seed: int | None = None):
+        try:
+            result = self.env.reset(seed=seed) if seed is not None else self.env.reset()
+        except TypeError:
+            if seed is not None:
+                seed_method = getattr(self.env, "seed", None)
+                if callable(seed_method):
+                    seed_method(seed)
+            result = self.env.reset()
+        self._last_info = {}
+        self._last_reward = 0.0
+        self._last_success = False
+        if isinstance(result, tuple) and len(result) == 2 and isinstance(result[1], Mapping):
+            self._observation, info = result
+            self._last_info = dict(info)
+        else:
+            self._observation = result
+        return self._observation
+
+    def step(self, action):
+        result = self.env.step(action)
+        if not isinstance(result, tuple) or len(result) not in (4, 5):
+            raise RuntimeError("LIBERO environment must return a 4- or 5-tuple from step")
+        if len(result) == 5:
+            observation, reward, terminated, truncated, info = result
+            done = bool(terminated or truncated)
+        else:
+            observation, reward, done, info = result
+            terminated, truncated = bool(done), False
+        self._observation = observation
+        self._last_reward = float(reward)
+        self._last_info = dict(info) if isinstance(info, Mapping) else {}
+        self._last_success = self._extract_success(self._last_info)
+        return observation, float(reward), bool(done), self._last_info
+
+    def observe(self):
+        for name in ("get_observation", "observe"):
+            method = getattr(self.env, name, None)
+            if callable(method):
+                self._observation = method()
+                return self._observation
+        return self._observation
+
+    def metrics(self):
+        success = self._last_success
+        for name in ("get_success", "is_success"):
+            method = getattr(self.env, name, None)
+            if callable(method):
+                try:
+                    success = bool(method())
+                except TypeError:
+                    pass
+                break
+        return {
+            "success": bool(success),
+            "reward": float(self._last_info.get("reward", self._last_reward)),
+            "info": dict(self._last_info),
+        }
+
+    @staticmethod
+    def _extract_success(info: Mapping[str, Any]) -> bool:
+        for key in ("success", "is_success", "task_success"):
+            if key in info:
+                return bool(info[key])
+        return False
+
+    def close(self):
+        close = getattr(self.env, "close", None)
+        if callable(close):
+            close()
+
+
+class Pi05PolicyAdapter:
+    """Call a pi05/OpenPI policy through a small stable interface."""
+
+    def __init__(self, policy: Any, *, device: str = "cpu"):
+        self.policy = policy
+        self.device = device
+
+    @classmethod
+    def from_factory(
+        cls,
+        factory: str | Callable[..., Any],
+        *,
+        checkpoint: str | None = None,
+        device: str = "cpu",
+        **kwargs,
+    ):
+        callable_factory = load_callable(factory) if isinstance(factory, str) else factory
+        policy = _call_factory(
+            callable_factory, checkpoint=checkpoint, device=device, **kwargs
+        )
+        return cls(policy, device=device)
+
+    def act(self, observation):
+        for name in ("predict", "act", "infer"):
+            method = getattr(self.policy, name, None)
+            if callable(method):
+                output = method(observation)
+                return self._unwrap_action(output)
+        if callable(self.policy):
+            return self._unwrap_action(self.policy(observation))
+        raise TypeError("pi05 policy must expose predict, act, infer, or __call__")
+
+    @staticmethod
+    def _unwrap_action(output):
+        if isinstance(output, Mapping):
+            for key in ("action", "actions", "command"):
+                if key in output:
+                    return output[key]
+        if isinstance(output, tuple) and output:
+            return output[0]
+        return output
+
+    def close(self):
+        close = getattr(self.policy, "close", None)
+        if callable(close):
+            close()
+
+
+@dataclass(frozen=True)
+class BenchmarkDependencyInfo:
+    suite: str
+    task_id: int
+    checkpoint: str | None
+    device: str
+

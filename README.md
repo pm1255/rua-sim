@@ -42,6 +42,15 @@ with Workcell(seed=5) as env:
     env.reset(seed=6)
 ```
 
+固定机位可以在策略开始前预取静态背景。预取只填充缓存，不向策略返回
+观测，也不会改变碰撞或物理状态。
+
+```python
+with PandaWorkcell(seed=7) as env:
+    env.prefetch_cameras(("front", "top"))
+    view = env.observe("front", mode="layered", depth=True)
+```
+
 Panda v0.2 使用相同的工具协议，具身模型可以按需切换本体。
 
 ```python
@@ -171,6 +180,24 @@ with RolloutPool(workers=4) as pool:
 | `layered` | 固定相机缓存静态 RGB-D，每次重画所有活动物体并按深度合成。每个环境最多缓存 6 个机位与分辨率组合。腕部相机移动时每次按 `flat` 完整绘制。 |
 
 `layered` 适用于当前固定光照、不透明表面和固定背景的场景，不能直接替代有动态阴影、透射或反射的 `full`。简化场景和低复用机位可能无法收回缓存成本。
+
+### LIBERO 和 pi05 评测
+
+仓库提供了可插拔的 LIBERO/pi05 评测入口，但基础安装不包含 LIBERO、OpenPI
+或 PyTorch。安装项目自己的依赖后，用 `--policy-factory module:callable`
+提供 checkpoint 加载函数。LIBERO 官方任务套件可以直接使用，定制分支通过
+`--env-factory module:callable` 接入。
+
+```bash
+.venv/bin/python benchmarks/libero_pi05.py \
+  --suite libero_10 --tasks all --episodes 1 \
+  --checkpoint /models/pi05 --policy-factory my_project.pi05:load \
+  --device cuda --output results/libero_pi05.json
+```
+
+评测记录每个任务的成功率、策略推理吞吐、环境 step 吞吐、时延和显存峰值。
+协议见 [libero_contract.json](benchmarks/libero_contract.json)。没有真实
+checkpoint 和任务依赖时，仓库不会虚构 pi05 的准确率。
 
 ## 本机实测
 

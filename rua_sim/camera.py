@@ -55,6 +55,56 @@ class Camera:
         mj.mjr_readPixels(rgb, z, rect, self.ctx)
         return rgb, z
 
+    def _set_context(self, samples):
+        """Select the offscreen context used by a capture or cache fill."""
+        if samples not in self.contexts:
+            model = copy(self.model) if samples else self.model
+            if samples:
+                model.vis.quality.offsamples = samples
+            ctx = mj.MjrContext(model, mj.mjtFontScale.mjFONTSCALE_100)
+            ctx.readDepthMap = mj.mjtDepthMap.mjDEPTH_ZERONEAR
+            self.contexts[samples] = ctx
+        self.ctx = self.contexts[samples]
+        mj.mjr_setBuffer(mj.mjtFramebuffer.mjFB_OFFSCREEN, self.ctx)
+
+    def _cache_static(self, data, camera_id, width, height):
+        """Render one fixed camera's static layer into the bounded cache."""
+        key = (camera_id, width, height)
+        if key in self.cache:
+            self.cache.move_to_end(key)
+            return False
+        self.misses += 1
+        rect = mj.MjrRect(0, 0, width, height)
+        self.cache[key] = self._draw(
+            data, rect, mj.mjtCatBit.mjCAT_STATIC, True, False
+        )
+        if len(self.cache) > 6:
+            self.cache.popitem(last=False)
+        return True
+
+    def prefetch(self, data, cameras, width=384, height=288):
+        """Fill static layers for fixed cameras before the first observation.
+
+        This is useful when an agent may switch between nearby fixed cameras.
+        Moving cameras are skipped because their background changes with the
+        robot pose. The returned count is the number of newly cached layers.
+        """
+        if not (
+            1 <= width <= self.model.vis.global_.offwidth
+            and 1 <= height <= self.model.vis.global_.offheight
+        ):
+            raise ValueError("Resolution exceeds the model's offscreen buffer")
+        self._activate()
+        self._set_context(0)
+        cached = 0
+        for name in tuple(cameras):
+            camera_id = self.model.camera(name).id
+            if self.model.cam_bodyid[camera_id] != 0:
+                continue
+            self.cam.fixedcamid = camera_id
+            cached += int(self._cache_static(data, camera_id, width, height))
+        return cached
+
     def capture(self, data, name, width, height, depth, mode):
         if mode not in ("full", "flat", "layered"):
             raise ValueError("Expected mode full, flat or layered")
@@ -68,27 +118,14 @@ class Camera:
         # MSAA mixes edge samples, so only the full path uses it. Never
         # mutate the model shared with physics workers.
         samples = 4 if mode == "full" else 0
-        if samples not in self.contexts:
-            model = copy(self.model) if samples else self.model
-            if samples:
-                model.vis.quality.offsamples = samples
-            ctx = mj.MjrContext(model, mj.mjtFontScale.mjFONTSCALE_100)
-            ctx.readDepthMap = mj.mjtDepthMap.mjDEPTH_ZERONEAR
-            self.contexts[samples] = ctx
-        self.ctx = self.contexts[samples]
-        mj.mjr_setBuffer(mj.mjtFramebuffer.mjFB_OFFSCREEN, self.ctx)
+        self._set_context(samples)
         self.cam.fixedcamid = camera_id
         rect = mj.MjrRect(0, 0, width, height)
         # The camera attached to the wrist moves continuously. Never use a stale pose.
         if mode == "layered" and self.model.cam_bodyid[camera_id] == 0:
             key = (camera_id, width, height)
             if key not in self.cache:
-                self.misses += 1
-                self.cache[key] = self._draw(
-                    data, rect, mj.mjtCatBit.mjCAT_STATIC, True, False
-                )
-                if len(self.cache) > 6:
-                    self.cache.popitem(last=False)
+                self._cache_static(data, camera_id, width, height)
             else:
                 self.hits += 1
                 self.cache.move_to_end(key)

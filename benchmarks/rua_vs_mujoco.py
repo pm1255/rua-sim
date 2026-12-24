@@ -40,7 +40,7 @@ def _run_group(config: PandaConfig, mode: str, workers: int, seeds: list[int]):
         env = local.env
         env.reset(seed)
         for action in panda_pick_and_place(env):
-            env.execute(action)
+            env.execute(action, return_state=False)
         metrics = env.metrics()
         return bool(metrics["success"]), float(metrics["reward"])
 

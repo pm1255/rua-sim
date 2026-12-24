@@ -7,6 +7,13 @@ from .branch import BranchBatch, BranchSnapshot
 from .pool import PandaRolloutPool, RolloutPool
 from .panda_env import PandaSnapshot, PandaWorkcell, panda_pick_and_place
 from .panda_scene import PandaConfig
+from .libero_adapter import (
+    BenchmarkDependencyInfo,
+    LiberoEnvAdapter,
+    OptionalDependencyError,
+    Pi05PolicyAdapter,
+    make_libero_env,
+)
 from .scheduler import ContinuousRolloutScheduler
 from .scene import SceneConfig
 from .trace import TraceCollector
@@ -31,6 +38,11 @@ __all__ = [
     "PandaSnapshot",
     "PandaWorkcell",
     "panda_pick_and_place",
+    "BenchmarkDependencyInfo",
+    "LiberoEnvAdapter",
+    "OptionalDependencyError",
+    "Pi05PolicyAdapter",
+    "make_libero_env",
     "ContinuousRolloutScheduler",
     "TraceCollector",
 ]

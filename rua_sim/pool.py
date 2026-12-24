@@ -68,7 +68,7 @@ class PandaRolloutPool:
         env = self._local.env
         env.reset(seed)
         for action in panda_pick_and_place(env) if actions is None else actions:
-            env.execute(action)
+            env.execute(action, return_state=False)
         return {"seed": seed, **env.state(), **env.metrics()}
 
     def submit(self, seed, actions=None):

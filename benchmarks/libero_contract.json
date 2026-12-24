@@ -1,0 +1,22 @@
+{
+  "name": "RUA-Sim LIBERO pi05 evaluation contract",
+  "suite": "libero_10",
+  "comparison": "same checkpoint, task ids, episode seeds, camera resolution, device and max steps",
+  "observation": "environment observation returned by LIBERO reset/step",
+  "action": "policy output passed unchanged to LIBERO step",
+  "success": "info.success, info.is_success, info.task_success, or env.get_success()",
+  "metrics": [
+    "success_rate",
+    "episode_time_s_median",
+    "policy_steps_per_s",
+    "env_steps_per_s",
+    "policy_time_s",
+    "env_step_time_s",
+    "vram"
+  ],
+  "notes": [
+    "LIBERO and OpenPI are optional dependencies and are loaded lazily.",
+    "Use --env-factory for a project fork with a custom LIBERO constructor.",
+    "The runner does not claim pi05 accuracy until the real checkpoint and task suite are installed."
+  ]
+}
