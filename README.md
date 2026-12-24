@@ -107,6 +107,22 @@ with ContinuousRolloutScheduler(workers=4) as queue:
 
 本机 v0.3 快速基准见 [v3-benchmark.json](results/v3-benchmark.json)。本次 4 个 Panda 质量试验全部成功，4 分支复制和连续队列均通过。该文件记录的是 Apple Silicon CPU 参考结果，不能替代 4×4090 的吞吐、显存和多卡通信测试。
 
+### 服务器 CPU 基准
+
+容器内使用 Linux x86_64、Python 3.11.11、MuJoCo 3.17.0 重新测量。8 个 Panda 质量试验全部成功。
+
+| 指标 | 服务器实测 |
+|---|---:|
+| 全唤醒、Python 单步 | 208.03 ms/局 |
+| 外围休眠、原生多步 | 77.69 ms/局 |
+| 物理加速 | **2.68×** |
+| 1 worker 连续队列 | 12.82 局/s |
+| 4 worker 连续队列 | 21.27 局/s |
+| 队列并发吞吐提升 | **1.66×** |
+| v0.3 分支批处理，8 分支 | 0.42 ms |
+
+服务器结果保存在 [panda-benchmark-server-cpu.json](results/panda-benchmark-server-cpu.json) 和 [v3-benchmark-server-cpu.json](results/v3-benchmark-server-cpu.json)。这组数据是在容器没有 GPU 设备权限时得到的 CPU 结果。GPU Warp、GPU 渲染和多卡扩展仍需用 `--gpus all` 重新启动容器后测量。
+
 - 末端位置在世界坐标系下指定。夹爪保持固定朝向，工具中心在两块指垫之间。z 轴目标范围为 0.021–0.16 m。规划器对整段轨迹检查解析逆解可达性，未实现自动避障。物理碰撞会影响实际位置。
 - 工具支持 `move_to(x,y,z,duration)`、`open(duration)`、`close(duration)` 和 `wait(seconds)`。除 xyz 外，时间参数可省略。动作使用五次曲线插值，时长向上取整至 10 ms 控制周期。物理步长 2 ms，所有模式使用同一个 Newton 求解器与椭圆摩擦锥。
 - `observe` 返回 `rgb`、可选的米制光轴深度，以及 `tcp`、`joints`、`width`、`time` 和 `turns`。相机可选 `front`、`side`、`top` 和 `wrist`。同一实例的相机在创建它的线程使用和关闭。
