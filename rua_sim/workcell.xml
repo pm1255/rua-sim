@@ -1,0 +1,107 @@
+<mujoco model="RUA-Sim SCARA">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep=".002" integrator="implicitfast" solver="Newton" cone="elliptic" impratio="10" tolerance="1e-10">
+    <flag sleep="__SLEEP__"/>
+  </option>
+  <statistic center="0 0 .11" extent="1.1"/>
+  <visual>
+    <global offwidth="960" offheight="720"/>
+    <quality shadowsize="2048" offsamples="0" numslices="48"/>
+    <map znear=".012" zfar="10"/>
+    <headlight ambient=".42 .43 .47" diffuse=".34 .34 .34" specular=".08 .08 .08"/>
+  </visual>
+  <asset>
+    <material name="slate" rgba=".115 .165 .2 1" specular=".28" shininess=".4"/>
+    <material name="ivory" rgba=".89 .92 .9 1" specular=".38" shininess=".48"/>
+    <material name="ink" rgba=".065 .105 .145 1" specular=".2"/>
+    <material name="alloy" rgba=".53 .61 .67 1" specular=".52" shininess=".5"/>
+    <material name="mint" rgba=".13 .81 .66 1" specular=".1"/>
+    <material name="copper" rgba="1 .33 .075 1" specular=".16"/>
+    <material name="surface" rgba=".52 .61 .65 1" specular=".05"/>
+    <material name="tray" rgba=".23 .34 .4 1" specular=".08"/>
+    <material name="tile" rgba=".65 .73 .755 1" specular=".08"/>
+    <material name="light" rgba=".4 1 .86 1" emission=".3"/>
+  </asset>
+  <default>
+    <geom type="box" friction=".8 .003 .0001" solref=".006 1" solimp=".95 .99 .001"/>
+    <default class="trim"><geom contype="0" conaffinity="0" mass="0" group="2"/></default>
+    <default class="pad">
+      <joint type="slide" range=".004 .047" damping=".18" armature=".006"/>
+      <geom size=".005 .014 .019" mass=".04" material="ink" friction="1.8 .003 .0002" condim="4" priority="2"/>
+    </default>
+  </default>
+  <worldbody>
+    <light pos="-.45 -.45 1.22" dir=".34 .32 -1" type="directional" diffuse=".56 .54 .5" specular=".2 .2 .2"/>
+    <light pos=".62 .16 .68" dir="-.7 -.22 -.8" type="directional" diffuse=".24 .27 .32" castshadow="false"/>
+    <camera name="front" pos=".58 -.93 .71" xyaxes=".85 .53 0  -.272 .436 .858" fovy="44"/>
+    <camera name="top" pos="0 0 .92" fovy="51"/>
+    <camera name="side" pos="-.52 -.58 .35" xyaxes=".76 -.65 0 .2 .23 .95" fovy="41"/>
+    <geom class="trim" type="plane" size="12 12 .1" pos="0 0 -.10" material="ink"/>
+    <geom name="table" size=".39 .32 .022" pos="0 0 -.022" material="surface"/>
+    <geom class="trim" size=".393 .323 .017" pos="0 0 -.056" material="slate"/>
+    <geom class="trim" size=".34 .001 .002" pos="0 -.323 -.054" material="mint"/>
+    <geom class="trim" size=".055 .055 .00012" pos=".128 -.055 .00002" material="mint"/>
+    <geom class="trim" size=".051 .051 .00012" pos=".128 -.055 .00027" rgba=".16 .37 .37 1"/>
+    <geom class="trim" size=".021 .001 .0001" pos=".128 -.055 .00048" material="light"/>
+    <geom class="trim" size=".001 .021 .0001" pos=".128 -.055 .00048" material="light"/>
+    __DETAIL__
+    <geom type="cylinder" size=".066 .03" pos="0 .24 .03" material="slate"/>
+    <geom type="cylinder" size=".055 .116" pos="0 .24 .172" material="ivory"/>
+    <geom class="trim" type="cylinder" size=".056 .006" pos="0 .24 .087" material="mint"/>
+    <geom type="cylinder" size=".051 .006" pos="0 .24 .293" material="ink"/>
+    <body name="upper" pos="0 .24 .323" sleep="never">
+      <joint name="shoulder" axis="0 0 1" damping=".6" armature=".008"/>
+      <geom type="cylinder" size=".052 .024" material="ivory" mass=".19"/>
+      <geom size=".1175 .032 .024" pos=".1175 0 0" material="ivory" mass=".47"/>
+      <geom class="trim" size=".074 .013 .001" pos=".115 0 .024" material="alloy"/>
+      <geom class="trim" type="cylinder" size=".036 .003" pos="0 0 .025" material="slate"/>
+      <geom class="trim" type="cylinder" size=".021 .002" pos="0 0 .029" material="mint"/>
+      <geom type="cylinder" size=".043 .024" pos=".235 0 0" material="ivory" mass=".1"/>
+      <geom class="trim" type="cylinder" size=".028 .004" pos=".235 0 .025" material="ink"/>
+      <body name="forearm" pos=".235 0 -.054">
+        <joint name="elbow" axis="0 0 1" range=".1 3.04" damping=".33" armature=".005"/>
+        <geom type="cylinder" size=".042 .028" material="slate" mass=".13"/>
+        <geom size=".1075 .028 .021" pos=".1075 0 0" material="ivory" mass=".34"/>
+        <geom class="trim" size=".068 .012 .001" pos=".105 0 .021" material="slate"/>
+        <geom type="cylinder" size=".037 .033" pos=".215 0 0" mass=".15" material="slate"/>
+        <geom class="trim" type="cylinder" size=".038 .005" pos=".215 0 .018" material="mint"/>
+        <body name="carriage" pos=".215 0 -.269" gravcomp="1">
+          <joint name="z" type="slide" axis="0 0 1" range=".020 .166" damping="1"/>
+          <joint name="yaw" axis="0 0 1" damping=".05" armature=".001"/>
+          <geom class="trim" type="cylinder" size=".014 .138" pos="0 0 .192" material="alloy"/>
+          <geom class="trim" type="cylinder" size=".017 .006" pos="0 0 .33" material="ink"/>
+          <geom size=".063 .021 .014" pos="0 0 .054" material="slate" mass=".19"/>
+          <geom class="trim" size=".039 .001 .004" pos="0 -.021 .054" material="mint"/>
+          <geom type="cylinder" size=".029 .009" pos="0 0 .077" material="ink" mass=".06"/>
+          <site name="tcp" pos="0 0 0" size=".001" rgba="0 0 0 0"/>
+          <camera name="wrist" pos="0 -.067 .12" xyaxes="1 0 0 0 .875 .484" fovy="72"/>
+          <body name="left" gravcomp="1">
+            <joint name="left_gap" class="pad" axis="-1 0 0"/>
+            <geom name="left_pad" class="pad" pos="-.005 0 0"/>
+            <geom size=".006 .014 .010" pos="-.006 0 .029" material="alloy" mass=".02"/>
+          </body>
+          <body name="right" gravcomp="1">
+            <joint name="right_gap" class="pad" axis="1 0 0"/>
+            <geom name="right_pad" class="pad" pos=".005 0 0"/>
+            <geom size=".006 .014 .010" pos=".006 0 .029" material="alloy" mass=".02"/>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="block" pos="-.115 -.055 .022" sleep="never">
+      <freejoint/>
+      <geom name="cube" size=".022 .022 .022" material="copper" mass=".065"/>
+      <geom class="trim" size=".012 .003 .00015" pos="0 0 .022" material="ivory"/>
+      <geom class="trim" size=".003 .012 .00015" pos="0 0 .022" material="ivory"/>
+    </body>
+    __DISTRACTORS__
+  </worldbody>
+  <actuator>
+    <position name="motor_1" joint="shoulder" kp="660" kv="16"/>
+    <position name="motor_2" joint="elbow" kp="440" kv="8"/>
+    <position name="motor_z" joint="z" kp="2300" kv="55"/>
+    <position name="motor_yaw" joint="yaw" kp="42" kv=".42"/>
+    <position name="grip_l" joint="left_gap" kp="1000" kv="13"/>
+    <position name="grip_r" joint="right_gap" kp="1000" kv="13"/>
+  </actuator>
+</mujoco>

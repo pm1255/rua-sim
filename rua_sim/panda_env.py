@@ -1,0 +1,261 @@
+"""Franka Panda-compatible RUA-Sim environment with contact validation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import lru_cache
+from math import ceil
+from pathlib import Path
+
+import mujoco as mj
+import numpy as np
+
+from .panda_scene import PandaConfig, shared_panda_model
+
+PANDA_HOME = np.array([0.0, -0.4, 0.0, -2.25, 0.0, 1.85, 0.75, 0.04], dtype=float)
+BLOCK = (0.35, -0.04)
+GOAL = (0.52, -0.15)
+OPEN, CLOSED = 0.04, 0.002
+
+
+@dataclass(frozen=True)
+class PandaSnapshot:
+    model: mj.MjModel
+    data: mj.MjData
+    command: tuple[float, ...]
+    lifted: bool
+    turns: int
+
+
+@lru_cache(maxsize=8)
+def settled(model):
+    d = mj.MjData(model)
+    d.qpos[:8] = PANDA_HOME
+    d.ctrl[:8] = PANDA_HOME
+    mj.mj_step(model, d, nstep=250)
+    d.time = 0
+    mj.mj_forward(model, d)
+    if d.warning.number.any():
+        raise RuntimeError("Unstable Panda initialization")
+    return d
+
+
+class PandaWorkcell:
+    """One independent Panda rollout. Model is read-only and data is private."""
+
+    def __init__(
+        self, config=PandaConfig(), *, seed=0, cache_dir=None, reference=False
+    ):
+        self.config = config
+        self.model = shared_panda_model(
+            config, Path(cache_dir).resolve() if cache_dir else None
+        )
+        self.data = mj.MjData(self.model)
+        self.reference = reference
+        self._camera = None
+        self._site = self.model.site("tcp").id
+        self._cube = self.model.geom("cube").id
+        # The long finger collision bars make first contact, while the dark
+        # fingertip pads carry friction after contact.
+        self._finger_bodies = {
+            self.model.body("left_finger").id,
+            self.model.body("right_finger").id,
+        }
+        self.reset(seed)
+
+    def reset(self, seed=0):
+        mj.mj_copyData(self.data, self.model, settled(self.model))
+        if seed is not None:
+            rng = np.random.default_rng(seed)
+            self.data.qpos[9:11] += rng.uniform(-0.025, 0.025, 2)
+            mj.mj_forward(self.model, self.data)
+        self.command = (*self.data.qpos[:7].copy(), OPEN)
+        self.data.ctrl[:8] = self.command
+        self.lifted = False
+        self.turns = 0
+        return self.state()
+
+    def snapshot(self):
+        data = mj.MjData(self.model)
+        mj.mj_copyData(data, self.model, self.data)
+        return PandaSnapshot(self.model, data, self.command, self.lifted, self.turns)
+
+    def restore(self, snapshot):
+        if snapshot.model is not self.model:
+            raise ValueError("Snapshot belongs to another model")
+        mj.mj_copyData(self.data, self.model, snapshot.data)
+        self.command, self.lifted, self.turns = (
+            snapshot.command,
+            snapshot.lifted,
+            snapshot.turns,
+        )
+        return self.state()
+
+    def state(self):
+        return {
+            "tcp": self.data.site("tcp").xpos.copy(),
+            "joints": self.data.qpos[:7].copy(),
+            "width": float(self.data.qpos[7] + self.data.qpos[8]),
+            "time": float(self.data.time),
+            "turns": self.turns,
+        }
+
+    def metrics(self):
+        xyz = self.data.qpos[9:12]
+        distance = float(np.linalg.norm(xyz[:2] - GOAL))
+        success = bool(
+            self.lifted
+            and distance < 0.03
+            and abs(xyz[2] - 0.025) < 0.003
+            and self.data.qpos[7] + self.data.qpos[8] > 0.026
+            and np.linalg.norm(self.data.qvel[9:15]) < 0.05
+        )
+        return {
+            "block": xyz.copy(),
+            "distance": distance,
+            "lifted": self.lifted,
+            "success": success,
+            "reward": float(success),
+        }
+
+    def inverse_kinematics(self, target, seed=None):
+        """Damped least-squares position IK, returning 7 joint positions."""
+        target = np.asarray(target, dtype=float)
+        if target.shape != (3,) or not np.isfinite(target).all():
+            raise ValueError("target must be a finite XYZ vector")
+        q = np.array(self.data.qpos[:7] if seed is None else seed, dtype=float)
+        probe = mj.MjData(self.model)
+        for _ in range(80):
+            probe.qpos[:7] = q
+            probe.qpos[9:16] = self.data.qpos[9:16]
+            mj.mj_forward(self.model, probe)
+            err = target - probe.site(self._site).xpos
+            if np.linalg.norm(err) < 5e-5:
+                return q
+            jacp = np.zeros((3, self.model.nv))
+            jacr = np.zeros((3, self.model.nv))
+            mj.mj_jacSite(self.model, probe, jacp, jacr, self._site)
+            j = jacp[:, :7]
+            # Damped least squares avoids violent jumps near a singular pose.
+            dq = j.T @ np.linalg.solve(j @ j.T + 2e-4 * np.eye(3), err)
+            q = np.clip(
+                q + 0.85 * dq, self.model.jnt_range[:7, 0], self.model.jnt_range[:7, 1]
+            )
+        raise ValueError(f"Target is outside Panda workspace: {target.tolist()}")
+
+    def _execute(self, target, duration, gap=None):
+        if not np.isfinite(duration) or not 0.01 <= duration <= 10:
+            raise ValueError("Duration must be in [0.01, 10] seconds")
+        if gap is None:
+            gap = self.command[7]
+        q_target = self.inverse_kinematics(target)
+        q_start = np.asarray(self.command[:7])
+        n = ceil(duration * 100)
+        for index in range(1, n + 1):
+            t = index / n
+            s = t * t * t * (10 + t * (-15 + 6 * t))
+            ctrl = np.concatenate((q_start + s * (q_target - q_start), [gap]))
+            self.data.ctrl[:8] = ctrl
+            if self.reference:
+                for _ in range(5):
+                    mj.mj_step(self.model, self.data)
+            else:
+                mj.mj_step(self.model, self.data, nstep=5)
+            if (
+                not self.lifted
+                and self.data.qpos[11] > 0.075
+                and self.data.qpos[7] + self.data.qpos[8] < 0.03
+            ):
+                touched = set()
+                for a, b in self.data.contact.geom:
+                    if a == self._cube:
+                        touched.add(self.model.geom_bodyid[b])
+                    if b == self._cube:
+                        touched.add(self.model.geom_bodyid[a])
+                self.lifted = self._finger_bodies <= touched
+        mj.mj_forward(self.model, self.data)
+        self.command = (*q_target, float(gap))
+        self.turns += 1
+        if self.data.warning.number.any() or not np.isfinite(self.data.qpos).all():
+            raise RuntimeError("Panda simulation became unstable")
+        return self.state()
+
+    def move_to(self, x, y, z, duration=None):
+        target = np.array([x, y, z], dtype=float)
+        if duration is None:
+            duration = max(
+                0.3, 2 * np.linalg.norm(target - self.data.site(self._site).xpos)
+            )
+        return self._execute(target, duration)
+
+    def grip(self, close=True, duration=0.20):
+        return self._execute(
+            self.data.site(self._site).xpos, duration, CLOSED if close else OPEN
+        )
+
+    def wait(self, seconds=0.12):
+        return self._execute(self.data.site(self._site).xpos, seconds)
+
+    def execute(self, action):
+        if not isinstance(action, dict):
+            raise ValueError("Expected a tool call dictionary")
+        args = action.copy()
+        tool = args.pop("tool", None)
+        if tool == "move_to":
+            return self.move_to(**args)
+        if tool in ("open", "close"):
+            return self.grip(close=tool == "close", **args)
+        if tool == "wait":
+            return self.wait(**args)
+        raise ValueError(f"Unknown tool: {tool}")
+
+    def observe(
+        self, camera="front", *, width=384, height=288, depth=False, mode="full"
+    ):
+        from .camera import Camera
+
+        if self._camera is None:
+            self._camera = Camera(self.model)
+        return {
+            **self.state(),
+            **self._camera.capture(self.data, camera, width, height, depth, mode),
+        }
+
+    def close(self):
+        if self._camera is not None:
+            self._camera.close()
+            self._camera = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+
+def panda_pick_and_place(env):
+    x, y = env.metrics()["block"][:2]
+    gx, gy = GOAL
+
+    def move(x, y, z, duration):
+        return {
+            "tool": "move_to",
+            "x": float(x),
+            "y": float(y),
+            "z": z,
+            "duration": duration,
+        }
+
+    return [
+        move(x, y, 0.15, 0.6),
+        move(x, y, 0.055, 0.5),
+        {"tool": "close"},
+        {"tool": "wait", "seconds": 0.12},
+        move(x, y, 0.18, 0.55),
+        move(gx, gy, 0.18, 0.9),
+        move(gx, gy, 0.055, 0.55),
+        {"tool": "wait", "seconds": 0.12},
+        {"tool": "open"},
+        move(gx, gy, 0.20, 0.5),
+        {"tool": "wait", "seconds": 0.15},
+    ]
