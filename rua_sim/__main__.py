@@ -51,10 +51,15 @@ def main():
     v3.add_argument("--workers", type=int, default=4)
     v3.add_argument("--branches", type=int, default=8)
     v3.add_argument("--distractors", type=int, default=12)
+    gpu = sub.add_parser("bench-gpu", help="Measure optional MuJoCo Warp CUDA-graph batches")
+    gpu.add_argument("--steps", type=int, default=500)
+    gpu.add_argument("--distractors", type=int, default=12)
+    gpu.add_argument("--batches", type=int, nargs="+", default=[1, 8, 32, 128, 512])
+    gpu.add_argument("--device", default="cuda:0")
     sub.add_parser("gpu-check", help="Probe optional CUDA and MuJoCo Warp support")
     for p in (bench, graphics, panda, panda_rgb, v3):
         p.add_argument("--repeats", type=int, default=15)
-    for p in (demo, panda_demo, bench, graphics, panda, panda_rgb, v3):
+    for p in (demo, panda_demo, bench, graphics, panda, panda_rgb, v3, gpu):
         p.add_argument("--output", type=Path, help="Save JSON to this path")
     args = vars(parser.parse_args())
     action = args.pop("action")
@@ -87,6 +92,10 @@ def main():
         from .gpu import capability
 
         result = capability()
+    elif action == "bench-gpu":
+        from .gpu_benchmark import benchmark
+
+        result = benchmark(**args)
     else:
         from .benchmark import benchmark_rgb
 

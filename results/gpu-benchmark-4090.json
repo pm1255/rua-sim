@@ -1,0 +1,71 @@
+{
+  "success": true,
+  "platform": "Linux-5.15.0-161-generic-x86_64-with-glibc2.35",
+  "python": "3.11.11",
+  "mujoco": "3.17.0",
+  "mujoco_warp": "3.17.0",
+  "warp_lang": "1.15.0",
+  "device": "cuda:0",
+  "model": {
+    "nq": 100,
+    "nv": 87,
+    "nu": 8,
+    "ngeom": 32,
+    "nbody": 25,
+    "distractors": 12,
+    "sleep": false
+  },
+  "validation": {
+    "steps": 20,
+    "max_abs_qpos": 1.1920928966180355e-08,
+    "max_abs_qvel": 3.0303913719576317e-07
+  },
+  "batches": [
+    {
+      "nworld": 1,
+      "steps": 500,
+      "cpu_steps_per_s": 12479.698640208946,
+      "gpu_steps_per_s": 2235.3485469846923,
+      "speedup": 0.17911879216237758,
+      "cpu_elapsed_s": 0.0400650700321421,
+      "gpu_elapsed_s": 0.22367876395583153
+    },
+    {
+      "nworld": 8,
+      "steps": 500,
+      "cpu_steps_per_s": 12436.80861115317,
+      "gpu_steps_per_s": 17981.195930116428,
+      "speedup": 1.445804666801025,
+      "cpu_elapsed_s": 0.3216259190812707,
+      "gpu_elapsed_s": 0.22245461400598288
+    },
+    {
+      "nworld": 32,
+      "steps": 500,
+      "cpu_steps_per_s": 12412.920848841119,
+      "gpu_steps_per_s": 67407.18800511972,
+      "speedup": 5.4304050453534405,
+      "cpu_elapsed_s": 1.2889794589718804,
+      "gpu_elapsed_s": 0.23736340994946659
+    },
+    {
+      "nworld": 128,
+      "steps": 500,
+      "cpu_steps_per_s": 11393.991462127527,
+      "gpu_steps_per_s": 227754.8558348386,
+      "speedup": 19.989031639340144,
+      "cpu_elapsed_s": 5.61699560796842,
+      "gpu_elapsed_s": 0.2810038879979402
+    },
+    {
+      "nworld": 512,
+      "steps": 500,
+      "cpu_steps_per_s": 10965.823241292894,
+      "gpu_steps_per_s": 731550.9661294493,
+      "speedup": 66.71190571216958,
+      "cpu_elapsed_s": 23.345260484959,
+      "gpu_elapsed_s": 0.3499414420221001
+    }
+  ],
+  "timing": "steady-state CUDA graph replay, excluding first-run JIT compilation"
+}

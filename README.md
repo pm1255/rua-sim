@@ -22,6 +22,7 @@
 .venv/bin/rua-sim bench-panda-rgb --repeats 21
 .venv/bin/rua-sim bench-v3 --trials 8 --workers 4 --branches 8 --repeats 15
 .venv/bin/rua-sim gpu-check
+.venv/bin/rua-sim bench-gpu --steps 500 --batches 1 8 32 128 512
 ```
 
 换机器时推荐 Python 3.12。使用 uv 可执行 `uv sync --python 3.12 --locked --extra test`，或者在独立虚拟环境中用 `python -m pip install -e ".[test]"`。Linux 上如需无窗口 GPU 渲染，先确认 EGL 可用，再在启动 Python 前设置 `MUJOCO_GL=egl`。macOS 使用本机离屏图形服务。无可用图形上下文时，仍能使用全部物理、快照和任务队列 API。
@@ -55,7 +56,7 @@ with PandaWorkcell(seed=7) as env:
 
 Panda 当前是自包含的 primitive 版本，重点是关节控制、接触和 RUA 速度测试。它不是官方 Panda mesh 的外观复刻。官方 mesh 资产需要单独遵循 Menagerie 目录的许可证和资产分发方式。
 
-## v0.2 本机结果和 GPU 计划
+## v0.2 本机结果和单卡 GPU 验证
 
 本机是 Apple Silicon，没有 CUDA。CPU 版本可以在本机完成 v0.2 的功能、接触质量和加载性能验证，不需要 GPU。Panda 的 8 个随机抓放测试全部成功，默认场景的脚本末端目标距离为 22.5 mm 以内。加载、重置和队列性能见 [Panda 基准](results/panda-benchmark.json)。
 
@@ -71,7 +72,19 @@ Panda 当前是自包含的 primitive 版本，重点是关节控制、接触和
 | 384×288 Panda 首次 RGB | 102.50 ms |
 | 384×288 Panda 分层 RGB-D，预热后 | 1.54 ms |
 
-GPU 测试需要你的 4×4090 主机。它不是 v0.2 正确性测试的前置条件，但对以下目标是必须的：MuJoCo Warp / MJX 的批量物理吞吐、GPU 相机批量渲染、显存占用、CPU→GPU 拷贝和 1/2/4 GPU 规模曲线。先在远端运行 `nvidia-smi` 和 `rua-sim gpu-check`，再按匹配的 CUDA、PyTorch 和 MuJoCo Warp 版本安装依赖。只有 GPU 基准通过轨迹一致性检查后，才把 GPU 路径设为默认训练路径。当前仓库不会自动导入 CUDA 库，也不会在没有 GPU 的机器上失败。
+单卡 RTX 4090 已完成 MuJoCo Warp 3.17.0 的轨迹一致性和 CUDA Graph 批量物理验证。GPU 不是 v0.2 正确性测试的前置条件。当前结果只代表无 sleep 标注的 Panda 参考场景，GPU 版本仍需补齐相机批量渲染和多卡扩展后再作为默认训练路径。
+
+这台服务器的驱动提供 CUDA 12.8，因此使用 `mujoco-warp==3.17.0` 和 `warp-lang==1.15.0`。更高版本的 Warp 可能要求 CUDA 13 驱动。
+
+| 并行 world 数 | CPU steps/s | GPU steps/s | GPU/CPU |
+|---:|---:|---:|---:|
+| 1 | 12,480 | 2,235 | 0.18× |
+| 8 | 12,437 | 17,981 | 1.45× |
+| 32 | 12,413 | 67,407 | 5.43× |
+| 128 | 11,394 | 227,755 | **20.0×** |
+| 512 | 10,966 | 731,551 | **66.7×** |
+
+单环境 GPU 受 kernel launch 和同步成本影响会慢于 CPU。RUA 需要同时运行大量候选轨迹时，CUDA Graph 批量执行才有明显收益。GPU 计时不包含首次 kernel JIT 编译，轨迹校验的最大绝对误差为 `qpos 1.2e-8`、`qvel 3.1e-7`。原始数据见 [单卡 4090 GPU 基准](results/gpu-benchmark-4090.json)。
 
 ## v0.3 批量执行层
 
@@ -103,7 +116,7 @@ with ContinuousRolloutScheduler(workers=4) as queue:
     print(queue.stats())
 ```
 
-`ActiveSet` 当前只做保守查询，不直接修改共享模型的碰撞过滤或休眠标志。这样可以先验证“局部物体集合”与完整 MuJoCo 接触结果的一致性，再根据 GPU 基准增加选择性渲染和碰撞对过滤。`WarpBackend` 当前提供能力发现和明确的未启用错误，GPU kernel 需要在 4×4090 主机完成轨迹一致性测试后接入。
+`ActiveSet` 当前只做保守查询，不直接修改共享模型的碰撞过滤或休眠标志。这样可以先验证“局部物体集合”与完整 MuJoCo 接触结果的一致性，再根据 GPU 基准增加选择性渲染和碰撞对过滤。`bench-gpu` 已提供 MuJoCo Warp 的 CUDA Graph 批量参考路径，在线视觉闭环和多卡调度仍需继续接入。
 
 本机 v0.3 快速基准见 [v3-benchmark.json](results/v3-benchmark.json)。本次 4 个 Panda 质量试验全部成功，4 分支复制和连续队列均通过。该文件记录的是 Apple Silicon CPU 参考结果，不能替代 4×4090 的吞吐、显存和多卡通信测试。
 
@@ -121,7 +134,7 @@ with ContinuousRolloutScheduler(workers=4) as queue:
 | 队列并发吞吐提升 | **1.66×** |
 | v0.3 分支批处理，8 分支 | 0.42 ms |
 
-服务器结果保存在 [panda-benchmark-server-cpu.json](results/panda-benchmark-server-cpu.json) 和 [v3-benchmark-server-cpu.json](results/v3-benchmark-server-cpu.json)。这组数据是在容器没有 GPU 设备权限时得到的 CPU 结果。GPU Warp、GPU 渲染和多卡扩展仍需用 `--gpus all` 重新启动容器后测量。
+服务器结果保存在 [panda-benchmark-server-cpu.json](results/panda-benchmark-server-cpu.json) 和 [v3-benchmark-server-cpu.json](results/v3-benchmark-server-cpu.json)。这组数据是在另一容器没有 GPU 设备权限时得到的 CPU 结果。单卡 GPU 基准使用独立的 4090 容器完成，多卡扩展仍需继续测量。
 
 - 末端位置在世界坐标系下指定。夹爪保持固定朝向，工具中心在两块指垫之间。z 轴目标范围为 0.021–0.16 m。规划器对整段轨迹检查解析逆解可达性，未实现自动避障。物理碰撞会影响实际位置。
 - 工具支持 `move_to(x,y,z,duration)`、`open(duration)`、`close(duration)` 和 `wait(seconds)`。除 xyz 外，时间参数可省略。动作使用五次曲线插值，时长向上取整至 10 ms 控制周期。物理步长 2 ms，所有模式使用同一个 Newton 求解器与椭圆摩擦锥。
