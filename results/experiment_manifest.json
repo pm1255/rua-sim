@@ -46,6 +46,7 @@
     "parallel_cpu": "MuJoCo Batch measured at 1, 4 and 12 threads on the same 12-thread container affinity"
   },
   "limitations": [
+    "These measurements are backend profiling and are not the simulator-to-simulator headline speedup.",
     "Isaac Sim/Isaac Lab is not installed in this container, so the Isaac comparison is pending.",
     "The GPU benchmark is physics-only and excludes camera rendering, policy inference, reward and learning updates.",
     "The CPU reference is the frozen awake MuJoCo path in this repository and should be paired with a separately archived pre-optimization release for a release-level claim."

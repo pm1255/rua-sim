@@ -22,7 +22,7 @@ All 64 CPU Panda trials and all 16 v0.3 trials succeeded. The 1000-step GPU traj
 
 With `MUJOCO_GL=egl` and `RUA_TEST_GL=1`, the complete graphics test suite passed with 29 tests. The layered RGB-D path matched the flat reference in the existing pixel and depth checks.
 
-These results establish the MuJoCo CPU-to-RUA-Sim and GPU batch baselines. They do not establish an Isaac Sim speedup or full visual-policy parity yet.
+These results establish internal MuJoCo backend profiling only. They do not establish the simulator-to-simulator speedup of RUA-Sim over an unmodified MuJoCo or Isaac Sim task. The headline comparison must use the benchmark contract in `benchmarks/README.md`.
 
 ## Parallel resource-matched comparison
 

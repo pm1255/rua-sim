@@ -1,0 +1,30 @@
+{
+  "task_id": "panda_pick_place_v1",
+  "physics_timestep_s": 0.002,
+  "control_hz": 100,
+  "action": {
+    "type": "tool_sequence",
+    "tools": ["move_to", "open", "close", "wait"],
+    "units": "meters and seconds"
+  },
+  "observation": {
+    "state": ["tcp", "joints", "width", "time", "turns"],
+    "visual": "rgbd",
+    "camera": "front",
+    "resolution": [384, 288],
+    "depth_units": "meters",
+    "cadence_hz": 10
+  },
+  "scene": {
+    "robot": "Panda-compatible 7-DOF arm with parallel gripper",
+    "objects": 1,
+    "distractors": 12,
+    "table": true,
+    "collision_geometry": "primitive reference geometry"
+  },
+  "evaluation": {
+    "episodes": 1000,
+    "seeds": "0..999",
+    "success": "same task metric implementation in every adapter"
+  }
+}
