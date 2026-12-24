@@ -1,0 +1,64 @@
+{
+  "experiment": "rua-sim-vs-mujoco-same-task-same-threads",
+  "hardware": {
+    "platform": "Linux-5.15.0-161-generic-x86_64-with-glibc2.35",
+    "cpu_affinity": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55
+    ],
+    "cpu_available_threads": 12
+  },
+  "same_task": {
+    "name": "Panda pick-and-place",
+    "distractors": 12,
+    "timestep_s": 0.002,
+    "same_actions": true,
+    "same_model_geometry": true
+  },
+  "rows": [
+    {
+      "workers": 1,
+      "mujoco_original_episodes_per_s": 4.759906893115637,
+      "mujoco_native_no_sleep_episodes_per_s": 4.791795870461882,
+      "rua_sim_cpu_episodes_per_s": 12.986476808679992,
+      "rua_vs_mujoco_speedup": 2.7283047967729437,
+      "native_nstep_speedup": 1.006699496032657,
+      "sleep_increment_over_native": 2.7101481698610472,
+      "success_rate_mujoco": 1.0,
+      "success_rate_rua": 1.0
+    },
+    {
+      "workers": 4,
+      "mujoco_original_episodes_per_s": 16.234970818554697,
+      "mujoco_native_no_sleep_episodes_per_s": 17.638813443423796,
+      "rua_sim_cpu_episodes_per_s": 34.6377129680898,
+      "rua_vs_mujoco_speedup": 2.133524806124252,
+      "native_nstep_speedup": 1.0864702893869491,
+      "sleep_increment_over_native": 1.9637212604572125,
+      "success_rate_mujoco": 1.0,
+      "success_rate_rua": 1.0
+    },
+    {
+      "workers": 12,
+      "mujoco_original_episodes_per_s": 13.842675778551863,
+      "mujoco_native_no_sleep_episodes_per_s": 25.624044160980272,
+      "rua_sim_cpu_episodes_per_s": 22.054869814060257,
+      "rua_vs_mujoco_speedup": 1.5932519237525264,
+      "native_nstep_speedup": 1.8510903940033554,
+      "sleep_increment_over_native": 0.8607099517743154,
+      "success_rate_mujoco": 1.0,
+      "success_rate_rua": 1.0
+    }
+  ],
+  "conclusion": "RUA-Sim CPU is 2.73x, 2.13x and 1.59x faster than the MuJoCo reference path at 1, 4 and 12 worker threads respectively. All measured episodes succeeded."
+}

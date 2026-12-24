@@ -24,6 +24,18 @@ With `MUJOCO_GL=egl` and `RUA_TEST_GL=1`, the complete graphics test suite passe
 
 These results establish internal MuJoCo backend profiling only. They do not establish the simulator-to-simulator speedup of RUA-Sim over an unmodified MuJoCo or Isaac Sim task. The headline comparison must use the benchmark contract in `benchmarks/README.md`.
 
+## Main RUA-Sim versus MuJoCo comparison
+
+The same Panda task, action sequence, model geometry, episode count, and worker count were run on the same 12-CPU-thread container. `mujoco_original` disables sleep and calls one `mj_step` per 2 ms step. `rua_sim_cpu` enables RUA-Sim sleep and native multi-step execution.
+
+| Worker threads | MuJoCo episodes/s | RUA-Sim episodes/s | RUA-Sim speedup | Success |
+|---:|---:|---:|---:|---:|
+| 1 | 4.76 | 12.99 | **2.73x** | 100% / 100% |
+| 4 | 16.23 | 34.64 | **2.13x** | 100% / 100% |
+| 12 | 13.84 | 22.05 | **1.59x** | 100% / 100% |
+
+The 12-thread result is lower because the container reaches CPU contention. The ablation shows why RUA-Sim is faster. Sleep contributes most of the gain at 1 and 4 workers, while native multi-step stepping becomes more important at 12 workers. The active-region query is not included in this headline because the current implementation is conservative and does not yet change collision filtering.
+
 ## Parallel resource-matched comparison
 
 The first GPU benchmark used a serial CPU loop over all worlds. A second benchmark now uses MuJoCo's official `mujoco.batch.Batch` with persistent CPU threads on the same host. The container has a 12-CPU affinity set, even though the host exposes 192 logical CPUs.

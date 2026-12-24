@@ -1,0 +1,193 @@
+{
+  "success": true,
+  "platform": "Linux-5.15.0-161-generic-x86_64-with-glibc2.35",
+  "python": "3.11.11",
+  "mujoco": "3.17.0",
+  "cpu_affinity": [
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55
+  ],
+  "cpu_available_threads": 12,
+  "task": {
+    "name": "Panda pick-and-place",
+    "distractors": 12,
+    "timestep_s": 0.002,
+    "same_actions": true,
+    "same_model_geometry": true
+  },
+  "modes": {
+    "mujoco_original": {
+      "sleep": false,
+      "reference": true
+    },
+    "mujoco_native_no_sleep": {
+      "sleep": false,
+      "reference": false
+    },
+    "rua_sim_cpu": {
+      "sleep": true,
+      "reference": false
+    }
+  },
+  "rows": [
+    {
+      "mode": "mujoco_original",
+      "workers": 1,
+      "episodes": 8,
+      "successes": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "elapsed_s_median": 1.6807051439536735,
+      "episodes_per_s_median": 4.759906893115637,
+      "reward_mean": 1.0,
+      "repeats": 5
+    },
+    {
+      "mode": "mujoco_native_no_sleep",
+      "workers": 1,
+      "episodes": 8,
+      "successes": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "elapsed_s_median": 1.6695201999973506,
+      "episodes_per_s_median": 4.791795870461882,
+      "reward_mean": 1.0,
+      "repeats": 5
+    },
+    {
+      "mode": "rua_sim_cpu",
+      "workers": 1,
+      "episodes": 8,
+      "successes": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "elapsed_s_median": 0.6160254330607131,
+      "episodes_per_s_median": 12.986476808679992,
+      "reward_mean": 1.0,
+      "repeats": 5
+    },
+    {
+      "mode": "mujoco_original",
+      "workers": 4,
+      "episodes": 32,
+      "successes": [
+        32,
+        32,
+        32,
+        32,
+        32
+      ],
+      "elapsed_s_median": 1.9710537430364639,
+      "episodes_per_s_median": 16.234970818554697,
+      "reward_mean": 1.0,
+      "repeats": 5
+    },
+    {
+      "mode": "mujoco_native_no_sleep",
+      "workers": 4,
+      "episodes": 32,
+      "successes": [
+        32,
+        32,
+        32,
+        32,
+        32
+      ],
+      "elapsed_s_median": 1.8141809880034998,
+      "episodes_per_s_median": 17.638813443423796,
+      "reward_mean": 1.0,
+      "repeats": 5
+    },
+    {
+      "mode": "rua_sim_cpu",
+      "workers": 4,
+      "episodes": 32,
+      "successes": [
+        32,
+        32,
+        32,
+        32,
+        32
+      ],
+      "elapsed_s_median": 0.9238485239911824,
+      "episodes_per_s_median": 34.6377129680898,
+      "reward_mean": 1.0,
+      "repeats": 5
+    },
+    {
+      "mode": "mujoco_original",
+      "workers": 12,
+      "episodes": 96,
+      "successes": [
+        96,
+        96,
+        96,
+        96,
+        96
+      ],
+      "elapsed_s_median": 6.935075381072238,
+      "episodes_per_s_median": 13.842675778551863,
+      "reward_mean": 1.0,
+      "repeats": 5
+    },
+    {
+      "mode": "mujoco_native_no_sleep",
+      "workers": 12,
+      "episodes": 96,
+      "successes": [
+        96,
+        96,
+        96,
+        96,
+        96
+      ],
+      "elapsed_s_median": 3.7464812110411003,
+      "episodes_per_s_median": 25.624044160980272,
+      "reward_mean": 1.0,
+      "repeats": 5
+    },
+    {
+      "mode": "rua_sim_cpu",
+      "workers": 12,
+      "episodes": 96,
+      "successes": [
+        96,
+        96,
+        96,
+        96,
+        96
+      ],
+      "elapsed_s_median": 4.352780170971528,
+      "episodes_per_s_median": 22.054869814060257,
+      "reward_mean": 1.0,
+      "repeats": 5
+    }
+  ],
+  "interpretation": {
+    "mujoco_original": "unoptimized reference path with one mj_step call per 2 ms step",
+    "mujoco_native_no_sleep": "native nstep without sleep, isolates Python launch overhead",
+    "rua_sim_cpu": "sleep plus native nstep, the main same-resource RUA-Sim comparison"
+  }
+}
