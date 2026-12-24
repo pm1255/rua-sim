@@ -1,0 +1,50 @@
+{
+  "experiment": "rua-sim-v0.3-first-single-gpu",
+  "date": "2026-12-24",
+  "host": "09ad1163c188",
+  "gpu": "NVIDIA GeForce RTX 4090 24564 MiB",
+  "driver": "570.86.10",
+  "platform": "Ubuntu 22.04 / x86_64",
+  "python": "3.11.11",
+  "mujoco": "3.17.0",
+  "cuda_backend": "MuJoCo Warp 3.17.0 / Warp 1.15.0",
+  "workload": {
+    "task": "Panda pick-and-place",
+    "distractors": 12,
+    "nq": 100,
+    "nv": 87,
+    "ngeom": 32,
+    "timestep_s": 0.002,
+    "camera_resolution": [384, 288],
+    "seeds": 64,
+    "steady_state_repeats": 21
+  },
+  "commands": [
+    "rua-sim bench-panda --trials 64 --workers 1 --repeats 21",
+    "rua-sim bench-panda --trials 64 --workers 4 --repeats 21",
+    "MUJOCO_GL=egl rua-sim bench-panda-rgb --repeats 21",
+    "rua-sim bench-v3 --trials 16 --workers 4 --branches 8 --repeats 15",
+    "rua-sim bench-gpu --steps 1000 --validation-steps 1000 --batches 1 8 32 128 512"
+  ],
+  "baseline_definition": {
+    "cpu_reference": "PandaWorkcell(reference=true, sleep=false), Python mj_step loop",
+    "cpu_optimized": "PandaWorkcell(reference=false, sleep=true), native mj_step nstep=5",
+    "gpu": "MuJoCo Warp CUDA graph replay, no rendering or policy inference"
+  },
+  "files": [
+    "experiment_panda_cpu_w1.json",
+    "experiment_panda_cpu_w4.json",
+    "experiment_panda_rgb_egl.json",
+    "experiment_v3_cpu.json",
+    "experiment_gpu_4090.json"
+  ],
+  "verification": {
+    "cpu_tests": "27 passed, 2 skipped without graphics",
+    "egl_tests": "29 passed with RUA_TEST_GL=1 and MUJOCO_GL=egl"
+  },
+  "limitations": [
+    "Isaac Sim/Isaac Lab is not installed in this container, so the Isaac comparison is pending.",
+    "The GPU benchmark is physics-only and excludes camera rendering, policy inference, reward and learning updates.",
+    "The CPU reference is the frozen awake MuJoCo path in this repository and should be paired with a separately archived pre-optimization release for a release-level claim."
+  ]
+}

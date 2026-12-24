@@ -1,0 +1,33 @@
+{
+  "resolution": [
+    384,
+    288
+  ],
+  "mujoco": "3.17.0",
+  "first": {
+    "median_ms": 96.326353,
+    "p95_ms": 96.326353,
+    "samples": 1
+  },
+  "flat": {
+    "median_ms": 0.221471,
+    "p95_ms": 1.115968,
+    "samples": 21
+  },
+  "layered": {
+    "median_ms": 0.410908,
+    "p95_ms": 0.443351,
+    "samples": 21
+  },
+  "full": {
+    "median_ms": 0.376131,
+    "p95_ms": 0.420587,
+    "samples": 21
+  },
+  "episode": {
+    "median_ms": 82.765709,
+    "p95_ms": 84.383484,
+    "samples": 21
+  },
+  "success": true
+}

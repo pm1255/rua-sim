@@ -1,0 +1,73 @@
+{
+  "success": true,
+  "platform": "Linux-5.15.0-161-generic-x86_64-with-glibc2.35",
+  "python": "3.11.11",
+  "mujoco": "3.17.0",
+  "mujoco_warp": "3.17.0",
+  "warp_lang": "1.15.0",
+  "device": "cuda:0",
+  "model": {
+    "nq": 100,
+    "nv": 87,
+    "nu": 8,
+    "ngeom": 32,
+    "nbody": 25,
+    "distractors": 12,
+    "sleep": false
+  },
+  "validation": {
+    "steps": 1000,
+    "max_abs_qpos": 4.0225563074924864e-08,
+    "max_abs_qvel": 2.375677614019356e-06,
+    "final_abs_qpos": 2.64876337460751e-08,
+    "final_abs_qvel": 1.4605615673674815e-06
+  },
+  "batches": [
+    {
+      "nworld": 1,
+      "steps": 1000,
+      "cpu_steps_per_s": 12446.922119194958,
+      "gpu_steps_per_s": 2251.069751017245,
+      "speedup": 0.18085352583236372,
+      "cpu_elapsed_s": 0.08034114702604711,
+      "gpu_elapsed_s": 0.4442332360194996
+    },
+    {
+      "nworld": 8,
+      "steps": 1000,
+      "cpu_steps_per_s": 12385.975196970787,
+      "gpu_steps_per_s": 17690.838315329427,
+      "speedup": 1.428295958452754,
+      "cpu_elapsed_s": 0.6458918149583042,
+      "gpu_elapsed_s": 0.4522114699939266
+    },
+    {
+      "nworld": 32,
+      "steps": 1000,
+      "cpu_steps_per_s": 12388.124071007529,
+      "gpu_steps_per_s": 64915.150946236485,
+      "speedup": 5.2401114627323,
+      "cpu_elapsed_s": 2.5831191079923883,
+      "gpu_elapsed_s": 0.4929511760128662
+    },
+    {
+      "nworld": 128,
+      "steps": 1000,
+      "cpu_steps_per_s": 10735.81832073077,
+      "gpu_steps_per_s": 231608.26331231833,
+      "speedup": 21.573414936156738,
+      "cpu_elapsed_s": 11.922705486998893,
+      "gpu_elapsed_s": 0.5526573109673336
+    },
+    {
+      "nworld": 512,
+      "steps": 1000,
+      "cpu_steps_per_s": 10176.19549159384,
+      "gpu_steps_per_s": 757126.1276809387,
+      "speedup": 74.4016885589876,
+      "cpu_elapsed_s": 50.31349883391522,
+      "gpu_elapsed_s": 0.676241356995888
+    }
+  ],
+  "timing": "steady-state CUDA graph replay, excluding first-run JIT compilation"
+}

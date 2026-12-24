@@ -7,6 +7,12 @@ import threading
 import mujoco as mj
 import numpy as np
 
+# MuJoCo 3.17 exposes the platform-specific offscreen context through the
+# classic rendering helper rather than as ``mujoco.GLContext``.  Keeping the
+# import here lets the same camera code select EGL on headless Linux and the
+# native context on macOS.
+from mujoco.rendering.classic import gl_context
+
 
 class Camera:
     def __init__(self, model):
@@ -18,7 +24,9 @@ class Camera:
         self.cam.type = mj.mjtCamera.mjCAMERA_FIXED
         self.options = mj.MjvOption()
         self.scene = mj.MjvScene(model, maxgeom=model.ngeom + 128)
-        self.gl = mj.GLContext(model.vis.global_.offwidth, model.vis.global_.offheight)
+        self.gl = gl_context.GLContext(
+            model.vis.global_.offwidth, model.vis.global_.offheight
+        )
         self.contexts = {}
 
     def _activate(self):
