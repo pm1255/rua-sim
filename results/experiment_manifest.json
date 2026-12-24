@@ -40,7 +40,8 @@
     "experiment_cpu_batch_4090host.json",
     "experiment_parallel_comparison.json",
     "experiment_rua_vs_mujoco.json",
-    "experiment_rua_vs_mujoco_summary.json"
+    "experiment_rua_vs_mujoco_summary.json",
+    "resource_costs.md"
   ],
   "verification": {
     "cpu_tests": "27 passed, 2 skipped without graphics",
