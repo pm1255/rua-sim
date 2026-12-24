@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rua-sim"
+version = "0.3.0"
+description = "Fast Panda and SCARA MuJoCo scenes with active regions, branching batches and continuous RUA rollouts"
+requires-python = ">=3.11"
+dependencies = ["mujoco==3.17.0", "numpy>=1.26,<3", "pillow>=10"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+rua-sim = "rua_sim.__main__:main"
+
+[tool.setuptools]
+packages = ["rua_sim"]
+
+[tool.setuptools.package-data]
+rua_sim = ["*.xml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

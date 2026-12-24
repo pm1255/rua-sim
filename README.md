@@ -1,0 +1,203 @@
+# RUA-Sim
+
+一个面向 Robot-Use Agent 的 MuJoCo 桌面抓放环境。SCARA 机械臂使用位置伺服、平行双指与真实的接触求解搬运方块。训练进程可复用模型、初始物理状态和离屏相机。只需要状态时，不创建图形上下文。
+
+当前版本是 **v0.3.0**。它在保留 v0.1 SCARA API 和 v0.2 Panda-compatible 7-DOF 环境的同时，加入了面向 RUA 批量执行的 CPU 参考层。Panda 的关节顺序和关节范围遵循公开的 Franka Panda MJCF，碰撞和视觉使用自包含的 primitive 几何体，因此不需要下载网格资产。需要官方高保真外观时，可以把 `rua_sim/panda_scene.py` 的 primitive asset 替换成 MuJoCo Menagerie 的 Panda 资产，先保持关节、质量、碰撞过滤和相机协议不变。
+
+| 抓取 | 抬升 | 放置 |
+|:---:|:---:|:---:|
+| ![夹住橙色方块](results/demo/step-04.png) | ![双指抬升](results/demo/step-06.png) | ![松开放到目标区](results/demo/step-12.png) |
+
+## 运行第一局
+
+当前工作区已经安装在独立的 `.venv` 中。在本目录下运行前两条命令无需显示器，后两条需要离屏 OpenGL。
+
+```bash
+.venv/bin/rua-sim demo --seed 7
+.venv/bin/rua-sim panda-demo --seed 7
+.venv/bin/rua-sim bench --trials 32 --workers 4 --repeats 21
+.venv/bin/rua-sim demo --images results/my-run --camera front --mode full
+.venv/bin/rua-sim bench-rgb --repeats 21
+.venv/bin/rua-sim bench-panda --trials 32 --workers 4 --repeats 21
+.venv/bin/rua-sim bench-panda-rgb --repeats 21
+.venv/bin/rua-sim bench-v3 --trials 8 --workers 4 --branches 8 --repeats 15
+.venv/bin/rua-sim gpu-check
+```
+
+换机器时推荐 Python 3.12。使用 uv 可执行 `uv sync --python 3.12 --locked --extra test`，或者在独立虚拟环境中用 `python -m pip install -e ".[test]"`。Linux 上如需无窗口 GPU 渲染，先确认 EGL 可用，再在启动 Python 前设置 `MUJOCO_GL=egl`。macOS 使用本机离屏图形服务。无可用图形上下文时，仍能使用全部物理、快照和任务队列 API。
+
+## 接入智能体
+
+```python
+from rua_sim import Workcell
+
+with Workcell(seed=5) as env:
+    # state() 和 execute() 仅返回机器人状态。坐标以米为单位，时间以秒为单位。
+    root = env.snapshot()
+    state = env.execute({"tool": "move_to", "x": -0.11, "y": -0.06, "z": 0.11})
+    view = env.observe("front", mode="layered", depth=True)
+    print(view["rgb"].shape, view["depth"].shape, state["tcp"])
+    env.restore(root)
+    env.reset(seed=6)
+```
+
+Panda v0.2 使用相同的工具协议，具身模型可以按需切换本体。
+
+```python
+from rua_sim import PandaWorkcell, panda_pick_and_place
+
+with PandaWorkcell(seed=7) as env:
+    observation = env.observe("front", mode="layered", depth=True)
+    for action in panda_pick_and_place(env):
+        observation = env.execute(action)
+    print(env.metrics()["success"], env.metrics()["distance"])
+```
+
+Panda 当前是自包含的 primitive 版本，重点是关节控制、接触和 RUA 速度测试。它不是官方 Panda mesh 的外观复刻。官方 mesh 资产需要单独遵循 Menagerie 目录的许可证和资产分发方式。
+
+## v0.2 本机结果和 GPU 计划
+
+本机是 Apple Silicon，没有 CUDA。CPU 版本可以在本机完成 v0.2 的功能、接触质量和加载性能验证，不需要 GPU。Panda 的 8 个随机抓放测试全部成功，默认场景的脚本末端目标距离为 22.5 mm 以内。加载、重置和队列性能见 [Panda 基准](results/panda-benchmark.json)。
+
+| Panda v0.2 指标 | Apple Silicon 实测 |
+|---|---:|
+| XML 编译 / MJB 加载 | 0.547 / 0.207 ms |
+| 复用模型创建环境 | 3.70 ms |
+| 环境重置 | 0.0227 ms |
+| 纯物理，唤醒 + Python 单步 | 79.90 ms/局 |
+| 纯物理，休眠 + 原生多步 | 27.34 ms/局 |
+| CPU 物理加速 | 2.92× |
+| 2 线程连续队列 | 63.37 局/s |
+| 384×288 Panda 首次 RGB | 102.50 ms |
+| 384×288 Panda 分层 RGB-D，预热后 | 1.54 ms |
+
+GPU 测试需要你的 4×4090 主机。它不是 v0.2 正确性测试的前置条件，但对以下目标是必须的：MuJoCo Warp / MJX 的批量物理吞吐、GPU 相机批量渲染、显存占用、CPU→GPU 拷贝和 1/2/4 GPU 规模曲线。先在远端运行 `nvidia-smi` 和 `rua-sim gpu-check`，再按匹配的 CUDA、PyTorch 和 MuJoCo Warp 版本安装依赖。只有 GPU 基准通过轨迹一致性检查后，才把 GPU 路径设为默认训练路径。当前仓库不会自动导入 CUDA 库，也不会在没有 GPU 的机器上失败。
+
+## v0.3 批量执行层
+
+v0.3 把一次 RUA rollout 拆成四个可替换组件。它们都能在 CPU 上运行，接口为后续 GPU 后端保留了相同的状态边界。
+
+| 组件 | 入口 | 当前职责 |
+|---|---|---|
+| 分支状态批处理 | `BranchBatch` | 共享一个只读 `MjModel`，把完整 `MjData` 快照复制到多个独立分支，保留接触、休眠和求解器状态 |
+| 活动区域 | `ActiveRegion`、`ActiveSet` | 根据 TCP、目标和轨迹点建立保守 AABB，返回相关 geom/body id，供选择性渲染和后续碰撞裁剪使用 |
+| 连续调度 | `ContinuousRolloutScheduler` | 工作线程有空就接下一局，记录排队等待与物理执行时间，避免固定批次的同步屏障 |
+| 性能追踪 | `TraceCollector` | 以阶段名聚合 `queue_wait`、`rollout`、渲染和策略等待时间，输出 JSON 友好的统计 |
+
+```python
+import mujoco as mj
+from rua_sim import ActiveSet, BranchBatch, ContinuousRolloutScheduler, PandaWorkcell
+
+with PandaWorkcell(seed=7) as env:
+    points = [env.data.site("tcp").xpos, env.data.qpos[9:12], [0.52, -0.15, 0.025]]
+    active = ActiveSet.from_points(env.model, env.data, points, margin=0.08)
+
+    branches = BranchBatch(env.model, capacity=8)
+    branches.fork(env.data, 8)
+    for branch in branches.data:
+        mj.mj_step(env.model, branch, nstep=2)
+
+with ContinuousRolloutScheduler(workers=4) as queue:
+    futures = [queue.submit(run_one_episode, seed) for seed in range(16)]
+    results = [future.result() for future in futures]
+    print(queue.stats())
+```
+
+`ActiveSet` 当前只做保守查询，不直接修改共享模型的碰撞过滤或休眠标志。这样可以先验证“局部物体集合”与完整 MuJoCo 接触结果的一致性，再根据 GPU 基准增加选择性渲染和碰撞对过滤。`WarpBackend` 当前提供能力发现和明确的未启用错误，GPU kernel 需要在 4×4090 主机完成轨迹一致性测试后接入。
+
+本机 v0.3 快速基准见 [v3-benchmark.json](results/v3-benchmark.json)。本次 4 个 Panda 质量试验全部成功，4 分支复制和连续队列均通过。该文件记录的是 Apple Silicon CPU 参考结果，不能替代 4×4090 的吞吐、显存和多卡通信测试。
+
+### 服务器 CPU 基准
+
+容器内使用 Linux x86_64、Python 3.11.11、MuJoCo 3.17.0 重新测量。8 个 Panda 质量试验全部成功。
+
+| 指标 | 服务器实测 |
+|---|---:|
+| 全唤醒、Python 单步 | 208.03 ms/局 |
+| 外围休眠、原生多步 | 77.69 ms/局 |
+| 物理加速 | **2.68×** |
+| 1 worker 连续队列 | 12.82 局/s |
+| 4 worker 连续队列 | 21.27 局/s |
+| 队列并发吞吐提升 | **1.66×** |
+| v0.3 分支批处理，8 分支 | 0.42 ms |
+
+服务器结果保存在 [panda-benchmark-server-cpu.json](results/panda-benchmark-server-cpu.json) 和 [v3-benchmark-server-cpu.json](results/v3-benchmark-server-cpu.json)。这组数据是在容器没有 GPU 设备权限时得到的 CPU 结果。GPU Warp、GPU 渲染和多卡扩展仍需用 `--gpus all` 重新启动容器后测量。
+
+- 末端位置在世界坐标系下指定。夹爪保持固定朝向，工具中心在两块指垫之间。z 轴目标范围为 0.021–0.16 m。规划器对整段轨迹检查解析逆解可达性，未实现自动避障。物理碰撞会影响实际位置。
+- 工具支持 `move_to(x,y,z,duration)`、`open(duration)`、`close(duration)` 和 `wait(seconds)`。除 xyz 外，时间参数可省略。动作使用五次曲线插值，时长向上取整至 10 ms 控制周期。物理步长 2 ms，所有模式使用同一个 Newton 求解器与椭圆摩擦锥。
+- `observe` 返回 `rgb`、可选的米制光轴深度，以及 `tcp`、`joints`、`width`、`time` 和 `turns`。相机可选 `front`、`side`、`top` 和 `wrist`。同一实例的相机在创建它的线程使用和关闭。
+- `metrics()` 单独提供评测真值。成功需要目标中心高度曾超过 75 mm 且双指接触，最后进入目标中心 25 mm 范围，落回桌面、夹指打开且方块速度低于阈值。成功时稀疏奖励为 1。任务时限和智能体终止策略交给调用方。
+- `pick_and_place(env)` 是读取目标位置的脚本基准。训练时应让策略根据它获准看到的观测产生指令，避免把目标位置真值泄露给策略。此版本没有加载大模型或训练策略。
+
+## 启动与复用
+
+1. 在常驻进程中按场景配置复用只读 `MjModel`。需要跨进程复用时指定 `Workcell(cache_dir=".cache/models")` 或 `demo --cache-dir .cache/models`。磁盘 MJB 缓存按自包含场景源码、MuJoCo 版本、平台和架构区分。仅使用自己信任的缓存目录。
+2. 首次为一个模型静置 180 步，保存完整物理状态。后续 `reset(seed)` 拷贝初始状态并随机化方块 XY 位置，每轴在标称位置附近 ±25 mm。固定种子可重复生成。若更改模型、资产或传感器配置，应重建环境，禁止原位修改共享模型。
+3. `snapshot` 和 `restore` 用完整 `mj_copyData` 保留休眠、接触和求解相关状态，同时保留控制目标和任务进度。可在共享同一模型实例的环境间恢复。快照限进程内使用，持有的状态数据应视为只读。外部策略、随机流和推理缓存由调用方保存。
+4. `SceneConfig(distractors=16, sleep=True, detailed=True)` 中外围方块数可设为 0–48。外围方块能被唤醒，机械臂与目标始终唤醒。新任务需重新检查休眠对堆叠、碰撞和奖励的影响。
+
+### 连续分派独立轨迹
+
+```python
+from concurrent.futures import as_completed
+from rua_sim import RolloutPool
+
+with RolloutPool(workers=4) as pool:
+    jobs = [pool.submit(seed=i) for i in range(16)]
+    print(sum(f.result()["success"] for f in as_completed(jobs)))
+```
+
+不传 `actions` 时使用抓放基准。传入 `pool.submit(seed=1, actions=[{"tool":"wait","seconds":0.2}])` 可运行一组预先给定的动作。每个 CPU 工作线程有独立状态，完成一局后连续接下一局。此队列只跑物理，在线视觉闭环通过常驻 `Workcell` 逐次调用 `observe` 和 `execute`。
+
+### 渲染模式
+
+| 模式 | 输出和成本 |
+|---|---|
+| `full`，默认 | 全场景、动态阴影、请求 4× 多重采样。用于查看抓取细节与视觉评测。 |
+| `flat` | 全场景，关闭阴影与多重采样。作为分层渲染的同光照对照。 |
+| `layered` | 固定相机缓存静态 RGB-D，每次重画所有活动物体并按深度合成。每个环境最多缓存 6 个机位与分辨率组合。腕部相机移动时每次按 `flat` 完整绘制。 |
+
+`layered` 适用于当前固定光照、不透明表面和固定背景的场景，不能直接替代有动态阴影、透射或反射的 `full`。简化场景和低复用机位可能无法收回缓存成本。
+
+## 本机实测
+
+Apple Silicon、Python 3.12.13、MuJoCo 3.17.0、NumPy 2.2.6。默认场景 378 个几何体，16 个外围活动物体，单局 12 条工具指令、3.93 秒仿真时间。以下是本机结果，未包含模型推理、策略更新或外部通信。
+
+| 加载项目 | 本机耗时 |
+|---|---:|
+| 新 Python 进程开始导入库至首次物理环境就绪，5 次中位数 | 68.22 ms |
+| 导入后首次建立环境，5 次中位数 | 10.14 ms |
+| 重新生成和编译 XML / 加载已有 MJB | 1.399 / 0.383 ms |
+| 复用模型创建独立环境 / 复用现有环境随机重置 | 0.235 / 0.0215 ms |
+| 创建快照 / 从已有快照恢复 | 0.227 / 0.0064 ms |
+| 首张完整 RGB，含首次创建图形上下文，单次记录 | 93.40 ms |
+
+加载项有重叠，不能相加。新进程计时从解释器启动后开始，文件系统缓存没有清空。首次相机开销独立于初始物理环境，保持相机和进程常驻即可摊薄。
+
+| 21 次交错计时，每局中位数 | 仅物理 | 物理和 12 张前视 RGB |
+|---|---:|---:|
+| 全唤醒、Python 单步、整帧无阴影 | 98.85 ms | 185.83 ms |
+| 外围休眠、原生多步、整帧无阴影 | 28.13 ms | 113.66 ms |
+| 外围休眠、原生多步、分层无阴影 | 同上 | **52.91 ms** |
+| 外围休眠、原生多步、完整阴影和抗锯齿 | 同上 | 196.42 ms |
+
+视觉计时使用预热后的 384×288 相机，每次工具调用后读回一张图。分层相对同物理配置的无阴影整帧快 2.15 倍。与全唤醒、单步整帧基准相比，整局快 3.51 倍。纯物理线程池每批 16 局，5 批中位数对应单线程 35.68 局/秒、四线程 124.25 局/秒。
+
+32 个随机起点的脚本全部完成抓放，最差落点距离 1.10 mm。每个动作节点与全唤醒单步对照的目标位置差异小于 0.000001 mm。四个机位、12 个工具节点的 `flat` 和 `layered` RGB 与深度逐像素相同。上述结果仅代表当前场景，不能证明其他机器人、复杂接触任务或真实设备也有相同精度与速度。
+
+[物理和加载原始数据](results/benchmark.json) · [渲染原始数据](results/render.json) · [抓放动作记录](results/demo.json)
+
+## 测试与代码入口
+
+```bash
+.venv/bin/python -m pytest -q
+RUA_TEST_GL=1 .venv/bin/python -m pytest -q
+```
+
+第一条跳过两项需要图形接口的测试。第二条执行全部 13 项，包括夹爪接触与放手、分支恢复、随机重置、单步一致性、MJB 复用、线程隔离和 RGB-D 校验。
+
+- [场景模板](rua_sim/workcell.xml) 与 [模型编译](rua_sim/scene.py)
+- [控制、奖励、重置和快照](rua_sim/env.py)
+- [按需相机与静态层缓存](rua_sim/camera.py)
+- [异步任务队列](rua_sim/pool.py) 与 [性能基准](rua_sim/benchmark.py)
+- [v0.3 分支与活动区域](rua_sim/branch.py) 、[活动集合](rua_sim/active.py) 、[连续调度](rua_sim/scheduler.py) 与 [基准](rua_sim/v3_benchmark.py)
