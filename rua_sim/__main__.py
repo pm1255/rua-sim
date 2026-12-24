@@ -56,6 +56,7 @@ def main():
     gpu.add_argument("--distractors", type=int, default=12)
     gpu.add_argument("--batches", type=int, nargs="+", default=[1, 8, 32, 128, 512])
     gpu.add_argument("--device", default="cuda:0")
+    gpu.add_argument("--validation-steps", type=int, default=500)
     sub.add_parser("gpu-check", help="Probe optional CUDA and MuJoCo Warp support")
     for p in (bench, graphics, panda, panda_rgb, v3):
         p.add_argument("--repeats", type=int, default=15)
