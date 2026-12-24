@@ -57,10 +57,18 @@ def main():
     gpu.add_argument("--batches", type=int, nargs="+", default=[1, 8, 32, 128, 512])
     gpu.add_argument("--device", default="cuda:0")
     gpu.add_argument("--validation-steps", type=int, default=500)
+    cpu_batch = sub.add_parser(
+        "bench-cpu-batch", help="Measure MuJoCo official CPU-parallel Batch"
+    )
+    cpu_batch.add_argument("--steps", type=int, default=1000)
+    cpu_batch.add_argument("--distractors", type=int, default=12)
+    cpu_batch.add_argument("--batches", type=int, nargs="+", default=[1, 8, 32, 128, 512])
+    cpu_batch.add_argument("--threads", type=int, nargs="+", default=[1, 4, 12])
+    cpu_batch.add_argument("--repeats", type=int, default=3)
     sub.add_parser("gpu-check", help="Probe optional CUDA and MuJoCo Warp support")
     for p in (bench, graphics, panda, panda_rgb, v3):
         p.add_argument("--repeats", type=int, default=15)
-    for p in (demo, panda_demo, bench, graphics, panda, panda_rgb, v3, gpu):
+    for p in (demo, panda_demo, bench, graphics, panda, panda_rgb, v3, gpu, cpu_batch):
         p.add_argument("--output", type=Path, help="Save JSON to this path")
     args = vars(parser.parse_args())
     action = args.pop("action")
@@ -95,6 +103,10 @@ def main():
         result = capability()
     elif action == "bench-gpu":
         from .gpu_benchmark import benchmark
+
+        result = benchmark(**args)
+    elif action == "bench-cpu-batch":
+        from .cpu_batch_benchmark import benchmark
 
         result = benchmark(**args)
     else:

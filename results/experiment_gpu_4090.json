@@ -6,6 +6,22 @@
   "mujoco_warp": "3.17.0",
   "warp_lang": "1.15.0",
   "device": "cuda:0",
+  "cpu_affinity": [
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55
+  ],
+  "cpu_count": 192,
+  "cpu_available_threads": 12,
   "model": {
     "nq": 100,
     "nv": 87,
@@ -19,54 +35,54 @@
     "steps": 1000,
     "max_abs_qpos": 4.0225563074924864e-08,
     "max_abs_qvel": 2.375677614019356e-06,
-    "final_abs_qpos": 2.64876337460751e-08,
-    "final_abs_qvel": 1.4605615673674815e-06
+    "final_abs_qpos": 2.2762343447613187e-08,
+    "final_abs_qvel": 1.4604298043225621e-06
   },
   "batches": [
     {
       "nworld": 1,
       "steps": 1000,
-      "cpu_steps_per_s": 12446.922119194958,
-      "gpu_steps_per_s": 2251.069751017245,
-      "speedup": 0.18085352583236372,
-      "cpu_elapsed_s": 0.08034114702604711,
-      "gpu_elapsed_s": 0.4442332360194996
+      "cpu_steps_per_s": 12469.258459659352,
+      "gpu_steps_per_s": 2347.7448048861115,
+      "speedup": 0.18828263224164893,
+      "cpu_elapsed_s": 0.080197230912745,
+      "gpu_elapsed_s": 0.42594067205209285
     },
     {
       "nworld": 8,
       "steps": 1000,
-      "cpu_steps_per_s": 12385.975196970787,
-      "gpu_steps_per_s": 17690.838315329427,
-      "speedup": 1.428295958452754,
-      "cpu_elapsed_s": 0.6458918149583042,
-      "gpu_elapsed_s": 0.4522114699939266
+      "cpu_steps_per_s": 12482.988923178485,
+      "gpu_steps_per_s": 18082.167683317577,
+      "speedup": 1.4485447191050937,
+      "cpu_elapsed_s": 0.6408721540356055,
+      "gpu_elapsed_s": 0.4424248320283368
     },
     {
       "nworld": 32,
       "steps": 1000,
-      "cpu_steps_per_s": 12388.124071007529,
-      "gpu_steps_per_s": 64915.150946236485,
-      "speedup": 5.2401114627323,
-      "cpu_elapsed_s": 2.5831191079923883,
-      "gpu_elapsed_s": 0.4929511760128662
+      "cpu_steps_per_s": 12444.75036380114,
+      "gpu_steps_per_s": 64709.53068693453,
+      "speedup": 5.199745177304591,
+      "cpu_elapsed_s": 2.5713653600541875,
+      "gpu_elapsed_s": 0.4945175719913095
     },
     {
       "nworld": 128,
       "steps": 1000,
-      "cpu_steps_per_s": 10735.81832073077,
-      "gpu_steps_per_s": 231608.26331231833,
-      "speedup": 21.573414936156738,
-      "cpu_elapsed_s": 11.922705486998893,
-      "gpu_elapsed_s": 0.5526573109673336
+      "cpu_steps_per_s": 11488.072230866646,
+      "gpu_steps_per_s": 238413.04055433924,
+      "speedup": 20.753093797039405,
+      "cpu_elapsed_s": 11.141991226002574,
+      "gpu_elapsed_s": 0.5368833839893341
     },
     {
       "nworld": 512,
       "steps": 1000,
-      "cpu_steps_per_s": 10176.19549159384,
-      "gpu_steps_per_s": 757126.1276809387,
-      "speedup": 74.4016885589876,
-      "cpu_elapsed_s": 50.31349883391522,
-      "gpu_elapsed_s": 0.676241356995888
+      "cpu_steps_per_s": 11040.916524339753,
+      "gpu_steps_per_s": 744617.6184096086,
+      "speedup": 67.44164913919018,
+      "cpu_elapsed_s": 46.37296178005636,
+      "gpu_elapsed_s": 0.6876012430293486
     }
   ],
   "timing": "steady-state CUDA graph replay, excluding first-run JIT compilation"

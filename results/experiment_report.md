@@ -23,3 +23,15 @@ All 64 CPU Panda trials and all 16 v0.3 trials succeeded. The 1000-step GPU traj
 With `MUJOCO_GL=egl` and `RUA_TEST_GL=1`, the complete graphics test suite passed with 29 tests. The layered RGB-D path matched the flat reference in the existing pixel and depth checks.
 
 These results establish the MuJoCo CPU-to-RUA-Sim and GPU batch baselines. They do not establish an Isaac Sim speedup or full visual-policy parity yet.
+
+## Parallel resource-matched comparison
+
+The first GPU benchmark used a serial CPU loop over all worlds. A second benchmark now uses MuJoCo's official `mujoco.batch.Batch` with persistent CPU threads on the same host. The container has a 12-CPU affinity set, even though the host exposes 192 logical CPUs.
+
+| CPU batch threads | GPU speedup at 512 worlds |
+|---:|---:|
+| 1 | 66.65x |
+| 4 | 17.04x |
+| 12 | **6.71x** |
+
+The 12-thread row is the appropriate same-container parallel CPU comparison. Both paths use the same model, 512 worlds, 1000 physics steps, warmup, and no rendering or policy inference. The CPU and GPU are different device classes, so “same hardware resources” means the same server and container allocation. It does not mean equal CPU and GPU silicon or equal power budget.

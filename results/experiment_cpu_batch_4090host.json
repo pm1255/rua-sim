@@ -1,0 +1,153 @@
+{
+  "success": true,
+  "platform": "Linux-5.15.0-161-generic-x86_64-with-glibc2.35",
+  "python": "3.11.11",
+  "mujoco": "3.17.0",
+  "model": {
+    "nq": 100,
+    "nv": 87,
+    "nu": 8,
+    "ngeom": 32,
+    "nbody": 25,
+    "distractors": 12,
+    "sleep": false
+  },
+  "cpu_affinity": [
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55
+  ],
+  "cpu_count": 192,
+  "batches": [
+    {
+      "nthread": 1,
+      "nworld": 1,
+      "steps": 1000,
+      "elapsed_s": 0.08209288597572595,
+      "world_steps_per_s": 12181.32348636994,
+      "samples": 3
+    },
+    {
+      "nthread": 1,
+      "nworld": 8,
+      "steps": 1000,
+      "elapsed_s": 0.6432079710066319,
+      "world_steps_per_s": 12437.656808698839,
+      "samples": 3
+    },
+    {
+      "nthread": 1,
+      "nworld": 32,
+      "steps": 1000,
+      "elapsed_s": 2.556098553002812,
+      "world_steps_per_s": 12519.07911078294,
+      "samples": 3
+    },
+    {
+      "nthread": 1,
+      "nworld": 128,
+      "steps": 1000,
+      "elapsed_s": 11.069177669938654,
+      "world_steps_per_s": 11563.64129447652,
+      "samples": 3
+    },
+    {
+      "nthread": 1,
+      "nworld": 512,
+      "steps": 1000,
+      "elapsed_s": 45.83108444593381,
+      "world_steps_per_s": 11171.457236714486,
+      "samples": 3
+    },
+    {
+      "nthread": 4,
+      "nworld": 1,
+      "steps": 1000,
+      "elapsed_s": 0.08209273999091238,
+      "world_steps_per_s": 12181.345148312743,
+      "samples": 3
+    },
+    {
+      "nthread": 4,
+      "nworld": 8,
+      "steps": 1000,
+      "elapsed_s": 0.22993724700063467,
+      "world_steps_per_s": 34792.10134223238,
+      "samples": 3
+    },
+    {
+      "nthread": 4,
+      "nworld": 32,
+      "steps": 1000,
+      "elapsed_s": 0.6720101810060441,
+      "world_steps_per_s": 47618.326186805476,
+      "samples": 3
+    },
+    {
+      "nthread": 4,
+      "nworld": 128,
+      "steps": 1000,
+      "elapsed_s": 2.8014583779731765,
+      "world_steps_per_s": 45690.48785675929,
+      "samples": 3
+    },
+    {
+      "nthread": 4,
+      "nworld": 512,
+      "steps": 1000,
+      "elapsed_s": 11.7148749420885,
+      "world_steps_per_s": 43705.11870856744,
+      "samples": 3
+    },
+    {
+      "nthread": 12,
+      "nworld": 1,
+      "steps": 1000,
+      "elapsed_s": 0.08208427298814058,
+      "world_steps_per_s": 12182.601655550736,
+      "samples": 3
+    },
+    {
+      "nthread": 12,
+      "nworld": 8,
+      "steps": 1000,
+      "elapsed_s": 0.30574818002060056,
+      "world_steps_per_s": 26165.323369908463,
+      "samples": 3
+    },
+    {
+      "nthread": 12,
+      "nworld": 32,
+      "steps": 1000,
+      "elapsed_s": 0.3958116569556296,
+      "world_steps_per_s": 80846.53253046358,
+      "samples": 3
+    },
+    {
+      "nthread": 12,
+      "nworld": 128,
+      "steps": 1000,
+      "elapsed_s": 1.1207432160153985,
+      "world_steps_per_s": 114209.92620868234,
+      "samples": 3
+    },
+    {
+      "nthread": 12,
+      "nworld": 512,
+      "steps": 1000,
+      "elapsed_s": 4.616603814996779,
+      "world_steps_per_s": 110904.03693225671,
+      "samples": 3
+    }
+  ],
+  "timing": "MuJoCo Batch persistent CPU threads, 20-step warmup, median wall time"
+}

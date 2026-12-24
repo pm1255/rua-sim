@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import importlib.util
+import os
 import platform
 from time import perf_counter
 
@@ -151,6 +152,7 @@ def benchmark(
         mjwarp_version = importlib.metadata.version("mujoco-warp")
     except importlib.metadata.PackageNotFoundError:
         warp_version = mjwarp_version = "unknown"
+    affinity = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None
     return {
         "success": True,
         "platform": platform.platform(),
@@ -159,6 +161,9 @@ def benchmark(
         "mujoco_warp": mjwarp_version,
         "warp_lang": warp_version,
         "device": device,
+        "cpu_affinity": affinity,
+        "cpu_count": os.cpu_count(),
+        "cpu_available_threads": len(affinity) if affinity is not None else None,
         "model": {
             "nq": model.nq,
             "nv": model.nv,

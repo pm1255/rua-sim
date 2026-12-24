@@ -1,0 +1,160 @@
+{
+  "experiment": "rua-sim-v0.3-parallel-resource-matched-comparison",
+  "host": "Linux-5.15.0-161-generic-x86_64-with-glibc2.35",
+  "gpu": "cuda:0",
+  "cpu_affinity": [
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55
+  ],
+  "cpu_available_threads": 12,
+  "same_workload": true,
+  "same_world_counts": [
+    1,
+    8,
+    32,
+    128,
+    512
+  ],
+  "same_steps": 1000,
+  "cpu_backend": "MuJoCo 3.17 mujoco.batch.Batch persistent CPU threads",
+  "gpu_backend": "MuJoCo Warp 3.17 CUDA graph replay on RTX 4090",
+  "rendering": false,
+  "policy_inference": false,
+  "rows": [
+    {
+      "nthread_cpu": 1,
+      "nworld": 1,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 12181.32348636994,
+      "gpu_world_steps_per_s": 2347.7448048861115,
+      "gpu_over_cpu_speedup": 0.19273314656761853
+    },
+    {
+      "nthread_cpu": 1,
+      "nworld": 8,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 12437.656808698839,
+      "gpu_world_steps_per_s": 18082.167683317577,
+      "gpu_over_cpu_speedup": 1.4538242983735483
+    },
+    {
+      "nthread_cpu": 1,
+      "nworld": 32,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 12519.07911078294,
+      "gpu_world_steps_per_s": 64709.53068693453,
+      "gpu_over_cpu_speedup": 5.168873054823887
+    },
+    {
+      "nthread_cpu": 1,
+      "nworld": 128,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 11563.64129447652,
+      "gpu_world_steps_per_s": 238413.04055433924,
+      "gpu_over_cpu_speedup": 20.617471130673987
+    },
+    {
+      "nthread_cpu": 1,
+      "nworld": 512,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 11171.457236714486,
+      "gpu_world_steps_per_s": 744617.6184096086,
+      "gpu_over_cpu_speedup": 66.65357997902518
+    },
+    {
+      "nthread_cpu": 4,
+      "nworld": 1,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 12181.345148312743,
+      "gpu_world_steps_per_s": 2347.7448048861115,
+      "gpu_over_cpu_speedup": 0.19273280383253086
+    },
+    {
+      "nthread_cpu": 4,
+      "nworld": 8,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 34792.10134223238,
+      "gpu_world_steps_per_s": 18082.167683317577,
+      "gpu_over_cpu_speedup": 0.519720482113236
+    },
+    {
+      "nthread_cpu": 4,
+      "nworld": 32,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 47618.326186805476,
+      "gpu_world_steps_per_s": 64709.53068693453,
+      "gpu_over_cpu_speedup": 1.35892073217947
+    },
+    {
+      "nthread_cpu": 4,
+      "nworld": 128,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 45690.48785675929,
+      "gpu_world_steps_per_s": 238413.04055433924,
+      "gpu_over_cpu_speedup": 5.218001639679784
+    },
+    {
+      "nthread_cpu": 4,
+      "nworld": 512,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 43705.11870856744,
+      "gpu_world_steps_per_s": 744617.6184096086,
+      "gpu_over_cpu_speedup": 17.037309139344416
+    },
+    {
+      "nthread_cpu": 12,
+      "nworld": 1,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 12182.601655550736,
+      "gpu_world_steps_per_s": 2347.7448048861115,
+      "gpu_over_cpu_speedup": 0.19271292547076044
+    },
+    {
+      "nthread_cpu": 12,
+      "nworld": 8,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 26165.323369908463,
+      "gpu_world_steps_per_s": 18082.167683317577,
+      "gpu_over_cpu_speedup": 0.6910737325002085
+    },
+    {
+      "nthread_cpu": 12,
+      "nworld": 32,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 80846.53253046358,
+      "gpu_world_steps_per_s": 64709.53068693453,
+      "gpu_over_cpu_speedup": 0.8003995800630225
+    },
+    {
+      "nthread_cpu": 12,
+      "nworld": 128,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 114209.92620868234,
+      "gpu_world_steps_per_s": 238413.04055433924,
+      "gpu_over_cpu_speedup": 2.0874984203974982
+    },
+    {
+      "nthread_cpu": 12,
+      "nworld": 512,
+      "steps": 1000,
+      "cpu_world_steps_per_s": 110904.03693225671,
+      "gpu_world_steps_per_s": 744617.6184096086,
+      "gpu_over_cpu_speedup": 6.714071363014873
+    }
+  ],
+  "interpretation": {
+    "serial_cpu_reference": "GPU/CPU ratio with nthread_cpu=1 is a serial CPU reference.",
+    "parallel_cpu_reference": "GPU/CPU ratio with nthread_cpu=12 uses all 12 CPU threads available to the container.",
+    "resource_note": "Both runs share the same host, container CPU affinity, model, world counts and step count. CPU and GPU are different device classes, so this is a same-machine budget comparison rather than equal transistor or power comparison."
+  }
+}

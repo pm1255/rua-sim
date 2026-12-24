@@ -36,11 +36,14 @@
     "experiment_panda_cpu_w4.json",
     "experiment_panda_rgb_egl.json",
     "experiment_v3_cpu.json",
-    "experiment_gpu_4090.json"
+    "experiment_gpu_4090.json",
+    "experiment_cpu_batch_4090host.json",
+    "experiment_parallel_comparison.json"
   ],
   "verification": {
     "cpu_tests": "27 passed, 2 skipped without graphics",
-    "egl_tests": "29 passed with RUA_TEST_GL=1 and MUJOCO_GL=egl"
+    "egl_tests": "29 passed with RUA_TEST_GL=1 and MUJOCO_GL=egl",
+    "parallel_cpu": "MuJoCo Batch measured at 1, 4 and 12 threads on the same 12-thread container affinity"
   },
   "limitations": [
     "Isaac Sim/Isaac Lab is not installed in this container, so the Isaac comparison is pending.",
