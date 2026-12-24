@@ -169,6 +169,17 @@ with RolloutPool(workers=4) as pool:
     print(sum(f.result()["success"] for f in as_completed(jobs)))
 ```
 
+Panda 并发池可以启用实验性的自动 sleep 策略。当前测量在四个 worker
+以内使用 sleep，更多 worker 使用原生多步但关闭 sleep。该策略依赖硬件和
+场景，正式训练前应重新做并发扫描。
+
+```python
+from rua_sim import PandaRolloutPool
+
+with PandaRolloutPool(workers=8, sleep_mode="auto") as pool:
+    result = pool.submit(seed=0).result()
+```
+
 不传 `actions` 时使用抓放基准。传入 `pool.submit(seed=1, actions=[{"tool":"wait","seconds":0.2}])` 可运行一组预先给定的动作。每个 CPU 工作线程有独立状态，完成一局后连续接下一局。此队列只跑物理，在线视觉闭环通过常驻 `Workcell` 逐次调用 `observe` 和 `execute`。
 
 ### 渲染模式

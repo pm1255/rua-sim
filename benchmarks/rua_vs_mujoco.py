@@ -17,6 +17,7 @@ import numpy as np
 
 from rua_sim.panda_env import PandaWorkcell, panda_pick_and_place
 from rua_sim.panda_scene import PandaConfig
+from rua_sim.pool import worker_affinity_initializer
 
 
 MODES = {
@@ -44,7 +45,11 @@ def _run_group(config: PandaConfig, mode: str, workers: int, seeds: list[int]):
         metrics = env.metrics()
         return bool(metrics["success"]), float(metrics["reward"])
 
-    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"{mode}-{workers}") as pool:
+    with ThreadPoolExecutor(
+        max_workers=workers,
+        thread_name_prefix=f"{mode}-{workers}",
+        initializer=worker_affinity_initializer(workers),
+    ) as pool:
         # Warm up model/data creation and the worker pool before timing.
         warmup = [pool.submit(run, 100000 + index) for index in range(workers)]
         for future in warmup:

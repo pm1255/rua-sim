@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from rua_sim import PandaConfig, PandaRolloutPool, PandaWorkcell, panda_pick_and_place
+from rua_sim.pool import affinity_groups
 
 
 def run_episode(env, seed=0):
@@ -63,6 +64,17 @@ def test_panda_pool_isolates_workers():
         results = [job.result() for job in jobs]
     assert all(result["success"] for result in results)
     assert {result["seed"] for result in results} == {0, 1, 2, 3}
+
+
+def test_affinity_groups_are_deterministic():
+    assert affinity_groups(5, [44, 45]) == ((44,), (45,), (44,), (45,), (44,))
+
+
+def test_panda_pool_auto_sleep_policy():
+    with PandaRolloutPool(4, sleep_mode="auto") as low:
+        assert low.config.sleep
+    with PandaRolloutPool(8, sleep_mode="auto") as high:
+        assert not high.config.sleep
 
 
 def test_panda_models_are_shared_and_data_is_private():
