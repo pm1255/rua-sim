@@ -14,6 +14,12 @@ from .libero_adapter import (
     Pi05PolicyAdapter,
     make_libero_env,
 )
+from .isaac_sim_accel import (
+    IsaacSimAccelConfig,
+    IsaacSimStepScheduler,
+    IsaacSimTiming,
+    enable_gpu_dynamics,
+)
 from .scheduler import ContinuousRolloutScheduler
 from .scene import SceneConfig
 from .trace import TraceCollector
@@ -43,6 +49,10 @@ __all__ = [
     "OptionalDependencyError",
     "Pi05PolicyAdapter",
     "make_libero_env",
+    "IsaacSimAccelConfig",
+    "IsaacSimStepScheduler",
+    "IsaacSimTiming",
+    "enable_gpu_dynamics",
     "ContinuousRolloutScheduler",
     "TraceCollector",
 ]

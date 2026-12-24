@@ -210,6 +210,34 @@ with PandaRolloutPool(workers=8, sleep_mode="auto") as pool:
 协议见 [libero_contract.json](benchmarks/libero_contract.json)。没有真实
 checkpoint 和任务依赖时，仓库不会虚构 pi05 的准确率。
 
+### Isaac Sim 并发加速接入
+
+Isaac Sim 使用单个 Kit 进程和 GPU 物理时，线程数不能直接替代环境批处理。
+仓库提供 `IsaacSimAccelConfig`、`IsaacSimStepScheduler` 和
+`IsaacSimTiming`，用于把物理步、渲染和策略推理解耦。
+
+```python
+from isaacsim import SimulationApp
+from rua_sim import IsaacSimAccelConfig, IsaacSimStepScheduler
+
+accel = IsaacSimAccelConfig(
+    headless=True,
+    disable_viewport_updates=True,
+    renderer="MinimalRendering",
+    physics_gpu=0,
+    render_every=0,
+)
+app = SimulationApp(launch_config=accel.launch_config())
+# SimulationApp 启动后再导入其余 Isaac Sim 模块。
+stepper = IsaacSimStepScheduler(render_every=0)
+stepper.step(simulation_context, render=False)
+```
+
+正式训练时建议使用 Isaac Lab 的向量化环境，让多个环境共享一个 Kit 进程和
+GPU 物理管线。策略需要图像时再调用 `step(render=True)`，其余物理步保持
+`render=False`。这部分需要在实际 Isaac Sim 或 Isaac Lab 项目中接入具体的
+环境工厂后才能测量吞吐和成功率。
+
 ## 本机实测
 
 Apple Silicon、Python 3.12.13、MuJoCo 3.17.0、NumPy 2.2.6。默认场景 378 个几何体，16 个外围活动物体，单局 12 条工具指令、3.93 秒仿真时间。以下是本机结果，未包含模型推理、策略更新或外部通信。
