@@ -49,6 +49,7 @@ def benchmark(
     distractors: int = 12,
     batches: tuple[int, ...] = (1, 8, 32, 128, 512),
     device: str = "cuda:0",
+    validation_steps: int = 500,
 ):
     """Compare serial MuJoCo CPU worlds with CUDA-graph MuJoCo Warp worlds."""
 
@@ -57,8 +58,13 @@ def benchmark(
             "success": False,
             "reason": "mujoco_warp and warp-lang are required for the GPU benchmark",
         }
-    if steps < 1 or not batches or any(int(batch) < 1 for batch in batches):
-        raise ValueError("steps and batches must be positive")
+    if (
+        steps < 1
+        or validation_steps < 1
+        or not batches
+        or any(int(batch) < 1 for batch in batches)
+    ):
+        raise ValueError("steps, validation_steps and batches must be positive")
 
     import mujoco_warp as mjw
     import warp as wp
@@ -80,16 +86,26 @@ def benchmark(
         gpu_data = mjw.put_data(model, mj.MjData(model), nworld=1, nconmax=256, njmax=512)
         control_device = wp.array(controls[None, :], dtype=wp.float32, device=device)
         wp.copy(gpu_data.ctrl, control_device)
-        for _ in range(20):
+        max_abs_qpos = 0.0
+        max_abs_qvel = 0.0
+        final_abs_qpos = 0.0
+        final_abs_qvel = 0.0
+        recovered = mj.MjData(model)
+        for _ in range(validation_steps):
             mj.mj_step(model, cpu_data)
             mjw.step(warp_model, gpu_data)
-        wp.synchronize()
-        recovered = mj.MjData(model)
-        mjw.get_data_into(recovered, model, gpu_data)
+            wp.synchronize()
+            mjw.get_data_into(recovered, model, gpu_data)
+            final_abs_qpos = float(np.max(np.abs(cpu_data.qpos - recovered.qpos)))
+            final_abs_qvel = float(np.max(np.abs(cpu_data.qvel - recovered.qvel)))
+            max_abs_qpos = max(max_abs_qpos, final_abs_qpos)
+            max_abs_qvel = max(max_abs_qvel, final_abs_qvel)
         validation = {
-            "steps": 20,
-            "max_abs_qpos": float(np.max(np.abs(cpu_data.qpos - recovered.qpos))),
-            "max_abs_qvel": float(np.max(np.abs(cpu_data.qvel - recovered.qvel))),
+            "steps": int(validation_steps),
+            "max_abs_qpos": max_abs_qpos,
+            "max_abs_qvel": max_abs_qvel,
+            "final_abs_qpos": final_abs_qpos,
+            "final_abs_qvel": final_abs_qvel,
         }
 
         rows = []
