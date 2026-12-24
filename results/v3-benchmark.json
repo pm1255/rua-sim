@@ -1,0 +1,137 @@
+{
+  "version": "0.3.0",
+  "platform": "Darwin / arm64",
+  "python": "3.12.13",
+  "mujoco": "3.17.0",
+  "model": {
+    "nq": 100,
+    "nv": 87,
+    "ngeom": 32
+  },
+  "backend": [
+    {
+      "name": "cpu",
+      "available": true,
+      "device_count": 1,
+      "reason": "MuJoCo CPU reference backend is always available"
+    },
+    {
+      "name": "mujoco_warp",
+      "available": false,
+      "device_count": 0,
+      "reason": "PyTorch is not installed"
+    }
+  ],
+  "active_region": {
+    "center": [
+      0.4384240421830363,
+      -0.07499995478355513,
+      0.2628032320112498
+    ],
+    "half_extent": [
+      0.16157595781696366,
+      0.15500004521644486,
+      0.31780802589003326
+    ],
+    "geom_count": 10,
+    "body_count": 5,
+    "geom_ids": [
+      1,
+      3,
+      4,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      31
+    ],
+    "body_ids": [
+      0,
+      10,
+      11,
+      12,
+      24
+    ],
+    "candidate_pair_count": 6,
+    "nv_awake": 15
+  },
+  "branch_copy": {
+    "median_ms": 0.093771,
+    "p95_ms": 0.1056024,
+    "samples": 2,
+    "branches": 4
+  },
+  "continuous_queue": {
+    "median_ms": 60.0630415,
+    "p95_ms": 60.189941049999995,
+    "samples": 2,
+    "jobs_per_group": 4,
+    "workers": 2,
+    "episodes_per_second": 66.59669407517434,
+    "scheduler": {
+      "submitted": 12,
+      "completed": 12,
+      "failed": 0,
+      "in_flight": 0,
+      "trace": {
+        "active_region": {
+          "count": 1,
+          "total_ms": 0.185792,
+          "mean_ms": 0.185792,
+          "p95_ms": 0.185792
+        },
+        "branch_copy": {
+          "count": 1,
+          "total_ms": 0.025041,
+          "mean_ms": 0.025041,
+          "p95_ms": 0.025041
+        },
+        "queue_wait": {
+          "count": 12,
+          "total_ms": 180.533207,
+          "mean_ms": 15.044433916666668,
+          "p95_ms": 30.366043599999998
+        },
+        "rollout": {
+          "count": 12,
+          "total_ms": 360.00645799999995,
+          "mean_ms": 30.00053816666666,
+          "p95_ms": 30.74860175
+        }
+      }
+    }
+  },
+  "quality": {
+    "trials": 4,
+    "successes": 4
+  },
+  "trace": {
+    "active_region": {
+      "count": 1,
+      "total_ms": 0.185792,
+      "mean_ms": 0.185792,
+      "p95_ms": 0.185792
+    },
+    "branch_copy": {
+      "count": 1,
+      "total_ms": 0.025041,
+      "mean_ms": 0.025041,
+      "p95_ms": 0.025041
+    },
+    "queue_wait": {
+      "count": 12,
+      "total_ms": 180.533207,
+      "mean_ms": 15.044433916666668,
+      "p95_ms": 30.366043599999998
+    },
+    "rollout": {
+      "count": 12,
+      "total_ms": 360.00645799999995,
+      "mean_ms": 30.00053816666666,
+      "p95_ms": 30.74860175
+    }
+  },
+  "success": true
+}

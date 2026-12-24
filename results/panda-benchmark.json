@@ -1,0 +1,75 @@
+{
+  "platform": "Darwin / arm64",
+  "python": "3.12.13",
+  "mujoco": "3.17.0",
+  "nq": 100,
+  "nv": 87,
+  "ngeom": 32,
+  "distractors": 12,
+  "timestep_s": 0.002,
+  "load": {
+    "compile_xml": {
+      "median_ms": 0.481667,
+      "p95_ms": 0.548958,
+      "samples": 21
+    },
+    "load_mjb": {
+      "median_ms": 0.197542,
+      "p95_ms": 0.220042,
+      "samples": 21
+    },
+    "new_data": {
+      "median_ms": 0.19375,
+      "p95_ms": 0.208958,
+      "samples": 21
+    },
+    "new_workcell": {
+      "median_ms": 0.225,
+      "p95_ms": 0.237083,
+      "samples": 21
+    },
+    "reset": {
+      "median_ms": 0.022584,
+      "p95_ms": 0.027625,
+      "samples": 21
+    },
+    "snapshot_restore": {
+      "median_ms": 0.211709,
+      "p95_ms": 0.225542,
+      "samples": 21
+    }
+  },
+  "quality": {
+    "trials": 32,
+    "successes": 32,
+    "max_goal_distance_mm": 19.994102912681953
+  },
+  "physics_episode": {
+    "reference_awake_python": {
+      "median_ms": 81.969542,
+      "p95_ms": 83.601167,
+      "samples": 21
+    },
+    "sleep_native": {
+      "median_ms": 28.432209,
+      "p95_ms": 28.860708,
+      "samples": 21
+    },
+    "speedup": 2.882981832329665
+  },
+  "pool": {
+    "jobs": 16,
+    "1": {
+      "median_ms": 456.781291,
+      "p95_ms": 479.159608,
+      "samples": 5,
+      "episodes_per_second": 35.02770431987767
+    },
+    "4": {
+      "median_ms": 157.701333,
+      "p95_ms": 160.92245780000002,
+      "samples": 5,
+      "episodes_per_second": 101.45760784406305
+    }
+  }
+}

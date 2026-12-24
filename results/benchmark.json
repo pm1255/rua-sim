@@ -1,0 +1,109 @@
+{
+  "platform": "Darwin / arm64",
+  "python": "3.12.13",
+  "mujoco": "3.17.0",
+  "numpy": "2.2.6",
+  "geoms": 378,
+  "distractors": 16,
+  "timestep_s": 0.002,
+  "fresh_process": {
+    "import": {
+      "median_ms": 57.953666,
+      "p95_ms": 59.185425,
+      "samples": 5
+    },
+    "first_env_after_import": {
+      "median_ms": 10.13875,
+      "p95_ms": 10.2809584,
+      "samples": 5
+    },
+    "import_to_ready": {
+      "median_ms": 68.220458,
+      "p95_ms": 69.4084,
+      "samples": 5
+    }
+  },
+  "load": {
+    "compile_xml": {
+      "median_ms": 1.39875,
+      "p95_ms": 1.597125,
+      "samples": 21
+    },
+    "load_mjb": {
+      "median_ms": 0.382583,
+      "p95_ms": 0.415875,
+      "samples": 21
+    },
+    "allocate_data": {
+      "median_ms": 0.203083,
+      "p95_ms": 0.22175,
+      "samples": 21
+    },
+    "initial_data_and_settle_180_steps": {
+      "median_ms": 2.2125,
+      "p95_ms": 2.288125,
+      "samples": 21
+    },
+    "warm_world": {
+      "median_ms": 0.234791,
+      "p95_ms": 0.249583,
+      "samples": 21
+    },
+    "reset_randomized": {
+      "median_ms": 0.0215,
+      "p95_ms": 0.02725,
+      "samples": 21
+    },
+    "snapshot": {
+      "median_ms": 0.227416,
+      "p95_ms": 0.279958,
+      "samples": 21
+    },
+    "restore": {
+      "median_ms": 0.006375,
+      "p95_ms": 0.008667,
+      "samples": 21
+    }
+  },
+  "quality": {
+    "successes": 32,
+    "trials": 32,
+    "max_block_delta_mm_at_tool_boundary": 6.401256428589406e-10,
+    "max_arm_and_object_qpos_difference": 1.3743885749536305e-11,
+    "max_final_goal_distance_mm": 1.0988347951761905
+  },
+  "physics_episode": {
+    "awake_python": {
+      "median_ms": 98.848292,
+      "p95_ms": 104.487792,
+      "samples": 21
+    },
+    "sleep_python": {
+      "median_ms": 28.629083,
+      "p95_ms": 31.1305,
+      "samples": 21
+    },
+    "sleep_native": {
+      "median_ms": 28.131291,
+      "p95_ms": 29.249084,
+      "samples": 21
+    },
+    "simulated_seconds": 3.9299999999997888,
+    "speedup_vs_awake_python": 3.513819966527665
+  },
+  "pool": {
+    "jobs": 16,
+    "1": {
+      "median_ms": 448.471792,
+      "p95_ms": 452.410442,
+      "samples": 5,
+      "episodes_per_second": 35.67671431161048
+    },
+    "4": {
+      "median_ms": 128.776625,
+      "p95_ms": 130.7309164,
+      "samples": 5,
+      "episodes_per_second": 124.2461510386687
+    }
+  }
+}
