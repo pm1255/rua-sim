@@ -16,55 +16,57 @@
     "sleep": false
   },
   "validation": {
-    "steps": 20,
-    "max_abs_qpos": 1.1920928966180355e-08,
-    "max_abs_qvel": 3.0303913719576317e-07
+    "steps": 500,
+    "max_abs_qpos": 4.0225563074924864e-08,
+    "max_abs_qvel": 2.375677614019356e-06,
+    "final_abs_qpos": 2.648762878476596e-08,
+    "final_abs_qvel": 1.4605712938278593e-06
   },
   "batches": [
     {
       "nworld": 1,
       "steps": 500,
-      "cpu_steps_per_s": 12479.698640208946,
-      "gpu_steps_per_s": 2235.3485469846923,
-      "speedup": 0.17911879216237758,
-      "cpu_elapsed_s": 0.0400650700321421,
-      "gpu_elapsed_s": 0.22367876395583153
+      "cpu_steps_per_s": 12480.893940795437,
+      "gpu_steps_per_s": 2241.404189014052,
+      "speedup": 0.179586830850932,
+      "cpu_elapsed_s": 0.04006123298313469,
+      "gpu_elapsed_s": 0.22307444701436907
     },
     {
       "nworld": 8,
       "steps": 500,
-      "cpu_steps_per_s": 12436.80861115317,
-      "gpu_steps_per_s": 17981.195930116428,
-      "speedup": 1.445804666801025,
-      "cpu_elapsed_s": 0.3216259190812707,
-      "gpu_elapsed_s": 0.22245461400598288
+      "cpu_steps_per_s": 12372.431190197287,
+      "gpu_steps_per_s": 18036.752597915176,
+      "speedup": 1.457817976163468,
+      "cpu_elapsed_s": 0.32329943391960114,
+      "gpu_elapsed_s": 0.22176941100042313
     },
     {
       "nworld": 32,
       "steps": 500,
-      "cpu_steps_per_s": 12412.920848841119,
-      "gpu_steps_per_s": 67407.18800511972,
-      "speedup": 5.4304050453534405,
-      "cpu_elapsed_s": 1.2889794589718804,
-      "gpu_elapsed_s": 0.23736340994946659
+      "cpu_steps_per_s": 12403.770531605694,
+      "gpu_steps_per_s": 66197.13260573066,
+      "speedup": 5.336855630878984,
+      "cpu_elapsed_s": 1.2899303449084982,
+      "gpu_elapsed_s": 0.24170231202151626
     },
     {
       "nworld": 128,
       "steps": 500,
-      "cpu_steps_per_s": 11393.991462127527,
-      "gpu_steps_per_s": 227754.8558348386,
-      "speedup": 19.989031639340144,
-      "cpu_elapsed_s": 5.61699560796842,
-      "gpu_elapsed_s": 0.2810038879979402
+      "cpu_steps_per_s": 10651.433494201503,
+      "gpu_steps_per_s": 229960.81568036973,
+      "speedup": 21.589658876014887,
+      "cpu_elapsed_s": 6.008580914000049,
+      "gpu_elapsed_s": 0.27830828400328755
     },
     {
       "nworld": 512,
       "steps": 500,
-      "cpu_steps_per_s": 10965.823241292894,
-      "gpu_steps_per_s": 731550.9661294493,
-      "speedup": 66.71190571216958,
-      "cpu_elapsed_s": 23.345260484959,
-      "gpu_elapsed_s": 0.3499414420221001
+      "cpu_steps_per_s": 9896.806144982964,
+      "gpu_steps_per_s": 721735.3603623599,
+      "speedup": 72.9260884561463,
+      "cpu_elapsed_s": 25.866930830990896,
+      "gpu_elapsed_s": 0.35470064799301326
     }
   ],
   "timing": "steady-state CUDA graph replay, excluding first-run JIT compilation"
