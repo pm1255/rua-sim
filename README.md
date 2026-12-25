@@ -252,6 +252,16 @@ GPU 物理对比协议见 [isaac_gpu_contract.json](benchmarks/isaac_gpu_contrac
   --output results/experiment_gpu_compare.json
 ```
 
+### 4090 容器安装验证
+
+在一张 RTX 4090、15 个可见 CPU 线程的容器中，Isaac Sim 5.1.0 已安装到
+`/data/isaacsim-venv`，无界面 Kit 核心可以启动并完成物理步。该容器的
+`nvidia-smi` 可以看到显卡，但 Vulkan 只枚举到 llvmpipe，Isaac 日志报告
+`ERROR_INCOMPATIBLE_DRIVER`，所以这次结果标记为 CPU fallback，不能作为
+GPU PhysX 对比。需要用带 NVIDIA graphics/display 能力和匹配图形库挂载的
+容器重新启动后，才可以执行 [GPU 物理对比协议](benchmarks/isaac_gpu_contract.json)。
+详细记录见 [isaac-sim-install-4090-container.json](results/isaac-sim-install-4090-container.json)。
+
 ## 本机实测
 
 Apple Silicon、Python 3.12.13、MuJoCo 3.17.0、NumPy 2.2.6。默认场景 378 个几何体，16 个外围活动物体，单局 12 条工具指令、3.93 秒仿真时间。以下是本机结果，未包含模型推理、策略更新或外部通信。
