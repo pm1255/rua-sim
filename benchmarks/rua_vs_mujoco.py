@@ -17,7 +17,7 @@ import numpy as np
 
 from rua_sim.panda_env import PandaWorkcell, panda_pick_and_place
 from rua_sim.panda_scene import PandaConfig
-from rua_sim.pool import worker_affinity_initializer
+from rua_sim.pool import quota_workers, worker_affinity_initializer
 
 
 MODES = {
@@ -31,7 +31,14 @@ MODES = {
 }
 
 
-def _run_group(config: PandaConfig, mode: str, workers: int, seeds: list[int]):
+def _run_group(
+    config: PandaConfig,
+    mode: str,
+    workers: int,
+    seeds: list[int],
+    *,
+    pin_workers=False,
+):
     options = MODES[mode]
     local = threading.local()
 
@@ -48,7 +55,7 @@ def _run_group(config: PandaConfig, mode: str, workers: int, seeds: list[int]):
     with ThreadPoolExecutor(
         max_workers=workers,
         thread_name_prefix=f"{mode}-{workers}",
-        initializer=worker_affinity_initializer(workers),
+        initializer=worker_affinity_initializer(workers) if pin_workers else None,
     ) as pool:
         # Warm up model/data creation and the worker pool before timing.
         warmup = [pool.submit(run, 100000 + index) for index in range(workers)]
@@ -73,6 +80,7 @@ def benchmark(
     episodes_per_worker: int = 8,
     repeats: int = 5,
     distractors: int = 12,
+    pin_workers: bool = False,
 ):
     if any(worker < 1 for worker in workers) or episodes_per_worker < 1 or repeats < 1:
         raise ValueError("workers, episodes_per_worker and repeats must be positive")
@@ -90,6 +98,7 @@ def benchmark(
                         mode,
                         worker_count,
                         [seed + repeat * len(seeds) for seed in seeds],
+                        pin_workers=pin_workers,
                     )
                 )
             rows.append(
@@ -117,6 +126,7 @@ def benchmark(
         "cpu_available_threads": len(os.sched_getaffinity(0))
         if hasattr(os, "sched_getaffinity")
         else os.cpu_count(),
+        "cpu_quota_workers": quota_workers(),
         "task": {
             "name": "Panda pick-and-place",
             "distractors": distractors,
@@ -140,6 +150,11 @@ if __name__ == "__main__":
     parser.add_argument("--episodes-per-worker", type=int, default=8)
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--distractors", type=int, default=12)
+    parser.add_argument(
+        "--pin-workers",
+        action="store_true",
+        help="pin workers only when the container exposes a dedicated CPU set",
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     options = vars(args).copy()

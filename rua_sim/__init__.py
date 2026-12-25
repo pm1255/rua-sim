@@ -5,6 +5,7 @@ from .active import ActiveRegion, ActiveSet
 from .backend import BackendInfo, CPUBackend, available_backends, select_backend
 from .branch import BranchBatch, BranchSnapshot
 from .pool import PandaRolloutPool, RolloutPool
+from .pool import quota_workers, resolve_workers
 from .panda_env import PandaSnapshot, PandaWorkcell, panda_pick_and_place
 from .panda_scene import PandaConfig
 from .libero_adapter import (
@@ -40,6 +41,8 @@ __all__ = [
     "pick_and_place",
     "RolloutPool",
     "PandaRolloutPool",
+    "quota_workers",
+    "resolve_workers",
     "PandaConfig",
     "PandaSnapshot",
     "PandaWorkcell",

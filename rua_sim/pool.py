@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from itertools import count
+import math
 import os
 from threading import Lock, local
 
@@ -9,6 +10,58 @@ from .env import Workcell, pick_and_place
 from .panda_env import PandaWorkcell, panda_pick_and_place
 from .panda_scene import PandaConfig
 from .scene import SceneConfig
+
+
+def quota_workers_from_text(value):
+    """Convert a cgroup v2 ``cpu.max`` value to usable worker count."""
+    fields = str(value).strip().split()
+    if not fields or fields[0] == "max":
+        return None
+    if len(fields) < 2:
+        return None
+    try:
+        quota, period = int(fields[0]), int(fields[1])
+    except ValueError:
+        return None
+    if quota <= 0 or period <= 0:
+        return None
+    return max(1, math.ceil(quota / period))
+
+
+def quota_workers():
+    """Return the cgroup CPU quota as a worker count when available."""
+    for path in ("/sys/fs/cgroup/cpu.max", "/sys/fs/cgroup/cpu/cpu.cfs_quota_us"):
+        try:
+            value = open(path, encoding="utf-8").read()
+        except OSError:
+            continue
+        if path.endswith("cpu.cfs_quota_us"):
+            try:
+                quota = int(value.strip())
+                period = int(
+                    open("/sys/fs/cgroup/cpu/cpu.cfs_period_us", encoding="utf-8").read()
+                )
+                value = f"{quota} {period}"
+            except (OSError, ValueError):
+                continue
+        result = quota_workers_from_text(value)
+        if result is not None:
+            return result
+    return None
+
+
+def resolve_workers(workers=None, *, maximum=4):
+    """Resolve an explicit count or select a safe count from cgroup quota."""
+    if workers is None or workers == "auto":
+        quota = quota_workers()
+        if quota is not None:
+            return min(maximum, quota)
+        if hasattr(os, "sched_getaffinity"):
+            return min(maximum, max(1, len(os.sched_getaffinity(0))))
+        return maximum
+    if type(workers) is not int or workers < 1:
+        raise ValueError("workers must be a positive integer or auto")
+    return workers
 
 
 def affinity_groups(workers, affinity=None):
@@ -53,8 +106,9 @@ def worker_affinity_initializer(workers, affinity=None):
 
 class RolloutPool:
     def __init__(
-        self, workers=4, config=SceneConfig(), *, cache_dir=None, pin_workers=True
+        self, workers=None, config=SceneConfig(), *, cache_dir=None, pin_workers=False
     ):
+        workers = resolve_workers(workers)
         self.config = config
         self.cache_dir = cache_dir
         self._local = local()
@@ -106,13 +160,14 @@ class PandaRolloutPool:
 
     def __init__(
         self,
-        workers=4,
+        workers=None,
         config=None,
         *,
         cache_dir=None,
-        pin_workers=True,
+        pin_workers=False,
         sleep_mode="configured",
     ):
+        workers = resolve_workers(workers)
         if sleep_mode not in {"configured", "auto", "enabled", "disabled"}:
             raise ValueError(
                 "sleep_mode must be configured, auto, enabled or disabled"

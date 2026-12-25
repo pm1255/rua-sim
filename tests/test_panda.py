@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from rua_sim import PandaConfig, PandaRolloutPool, PandaWorkcell, panda_pick_and_place
-from rua_sim.pool import affinity_groups
+from rua_sim.pool import affinity_groups, quota_workers_from_text, resolve_workers
 
 
 def run_episode(env, seed=0):
@@ -68,6 +68,12 @@ def test_panda_pool_isolates_workers():
 
 def test_affinity_groups_are_deterministic():
     assert affinity_groups(5, [44, 45]) == ((44,), (45,), (44,), (45,), (44,))
+
+
+def test_cpu_quota_resolves_workers():
+    assert quota_workers_from_text("200000 100000") == 2
+    assert quota_workers_from_text("max 100000") is None
+    assert resolve_workers(3) == 3
 
 
 def test_panda_pool_auto_sleep_policy():

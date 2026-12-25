@@ -59,6 +59,24 @@ is limited by contact solving, Python scheduling, and observation transfer.
 Raw data is in
 [`experiment_rua_vs_mujoco_optimized.json`](experiment_rua_vs_mujoco_optimized.json).
 
+### Reconnected container quota check
+
+After reconnecting, the container exposed 192 logical CPUs but its cgroup
+`cpu.max` was `200000 100000`, which is a two-CPU quota. Running four or twelve
+workers under that quota added contention and reduced throughput. With BLAS
+threads set to one, the same task produced these medians:
+
+| Worker threads | MuJoCo original episodes/s | RUA-Sim episodes/s | Success |
+|---:|---:|---:|---:|
+| 1 | 4.99 | 14.53 | 100% / 100% |
+| 2 | 9.75 | **27.57** | 100% / 100% |
+| 3 | 9.08 | 24.84 | 100% / 100% |
+| 4 | 7.29 | 18.94 | 100% / 100% |
+
+The current container should therefore use two simulation workers. The rollout
+pool now reads cgroup CPU quota when `workers=None`, while explicit worker
+counts remain available for dedicated hosts.
+
 ### Safe observation prefetch
 
 `Workcell.prefetch_cameras()` and `PandaWorkcell.prefetch_cameras()` fill the
