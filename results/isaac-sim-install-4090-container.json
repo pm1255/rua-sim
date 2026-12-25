@@ -1,0 +1,30 @@
+{
+  "container": {
+    "host": "222.210.35.170",
+    "ssh_port": 40020,
+    "data_root": "/data",
+    "cpu_affinity": "113-127",
+    "cpu_threads_visible": 15,
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "gpu_memory_mib": 24564,
+    "driver": "570.86.10"
+  },
+  "isaac_sim": {
+    "version": "5.1.0",
+    "install_root": "/data/isaacsim-venv",
+    "install_size_gb_approx": 9.3,
+    "headless_core_start": true,
+    "headless_core_steps": 22,
+    "renderer": "MinimalRendering",
+    "viewport_updates": false
+  },
+  "gpu_validation": {
+    "nvidia_smi_visible": true,
+    "vulkan_gpu_visible": false,
+    "vulkan_device_seen": "llvmpipe",
+    "isaac_gpu_physics_active": false,
+    "isaac_log": "ERROR_INCOMPATIBLE_DRIVER and PhysXFoundation unable to get IGpuFoundation"
+  },
+  "status": "installed_cpu_fallback_only",
+  "blocking_fix": "recreate or restart the container with NVIDIA graphics/display capabilities and matching host Vulkan/NVIDIA graphics libraries"
+}
