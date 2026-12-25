@@ -242,7 +242,9 @@ checkpoint 和任务依赖时，仓库不会虚构 pi05 的准确率。
 `episodes_detail`，并在 `stages` 中给出中位数、P95、总耗时和相对整个
 episode 的占比。环境构造、reset、策略推理、环境 step、MuJoCo 物理、碰撞、
 约束、渲染、环境其余逻辑和指标统计分别记录。碰撞与约束计时来自 MuJoCo
-内部 timer，属于物理时间的嵌套项，模块占比不能直接相加。
+内部 timer，属于物理时间的嵌套项，模块占比不能直接相加。报告中的
+`share_of_episode` 只用于可以相加的墙钟阶段。碰撞、约束和 forward 使用
+`share_of_mujoco_step_timer`，它表示 MuJoCo 内部 step timer 中的比例。
 
 ```bash
 .venv/bin/python benchmarks/libero_profile.py \

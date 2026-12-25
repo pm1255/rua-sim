@@ -362,6 +362,7 @@ def evaluate_task(
                     "collision_time_s": collision_s,
                     "constraint_time_s": constraint_s,
                     "forward_time_s": forward_s,
+                    "mujoco_step_timer_s": float(timers.get("step", 0.0)),
                     "metrics_time_s": metrics_s,
                     **instrumented,
                 }
@@ -387,10 +388,26 @@ def evaluate_task(
     )
     stage_summary = {key: _summary(episodes_rows, key) for key in stage_keys}
     episode_median = stage_summary["episode_time_s"]["median_s"]
+    nested_timer_keys = {
+        "collision_time_s",
+        "constraint_time_s",
+        "forward_time_s",
+    }
+    step_timer_median = _summary(episodes_rows, "mujoco_step_timer_s")["median_s"]
     for key in stage_keys[1:]:
-        stage_summary[key]["share_of_episode"] = (
-            stage_summary[key]["median_s"] / episode_median if episode_median else 0.0
-        )
+        if key in nested_timer_keys:
+            stage_summary[key]["nested_in_physics"] = True
+            stage_summary[key]["share_of_mujoco_step_timer"] = (
+                stage_summary[key]["median_s"] / step_timer_median
+                if step_timer_median
+                else 0.0
+            )
+        else:
+            stage_summary[key]["share_of_episode"] = (
+                stage_summary[key]["median_s"] / episode_median
+                if episode_median
+                else 0.0
+            )
     return {
         "task_id": task_id,
         "task_name": task_name,
