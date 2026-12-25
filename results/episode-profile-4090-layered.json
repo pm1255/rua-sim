@@ -1,0 +1,1491 @@
+{
+  "repeats": 15,
+  "distractors": 12,
+  "observe": true,
+  "render_mode": "layered",
+  "wall_ms": {
+    "median_ms": 84.51239,
+    "p95_ms": 110.57419959999991,
+    "episodes_per_second": 11.832584547662183
+  },
+  "stages": {
+    "action_execute": {
+      "median_ms": 77.610183,
+      "p95_ms": 79.4785942
+    },
+    "action_plan": {
+      "median_ms": 0.027247,
+      "p95_ms": 0.03404869999999998
+    },
+    "inverse_kinematics": {
+      "median_ms": 5.268899000000001,
+      "p95_ms": 5.685192399999999
+    },
+    "metrics": {
+      "median_ms": 0.050019999999999995,
+      "p95_ms": 0.061928299999999985
+    },
+    "physics_step": {
+      "median_ms": 68.94800999999994,
+      "p95_ms": 70.36161939999998
+    },
+    "python_pipeline_overhead": {
+      "median_ms": 0.04900100000001828,
+      "p95_ms": 0.05528990000000959
+    },
+    "render_observe": {
+      "median_ms": 6.402982,
+      "p95_ms": 30.461986099999912
+    },
+    "reset": {
+      "median_ms": 0.218644,
+      "p95_ms": 0.2338563
+    },
+    "state_read": {
+      "median_ms": 0.169774,
+      "p95_ms": 0.19793719999999992
+    }
+  },
+  "samples": [
+    {
+      "wall_ms": 164.991872,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.23639100000000007,
+        "reset": 0.164925,
+        "metrics": 0.072051,
+        "action_plan": 0.046214,
+        "inverse_kinematics": 6.190766,
+        "physics_step": 69.38919399999996,
+        "render_observe": 85.42669799999999,
+        "action_execute": 79.22263900000002,
+        "python_pipeline_overhead": 0.05934500000000753
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 68.68490499999899,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 63.14390999999872,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.31950699999928,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.293815999999783,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.2097119999993078,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 25.1843900000005,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.975025000000355,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.2129550000019345,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.752557999998433,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.51767499999873,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 9.95353999999901,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08439800000134556,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.357691999998667,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.9128889999998115,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.887821,
+        8.035131,
+        4.519084,
+        3.029868,
+        10.819456,
+        15.801076,
+        11.507061,
+        3.743697,
+        3.193588,
+        7.555257,
+        2.1306
+      ]
+    },
+    {
+      "wall_ms": 85.033809,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.169718,
+        "reset": 0.219852,
+        "metrics": 0.054645,
+        "action_plan": 0.028646,
+        "inverse_kinematics": 5.361364999999998,
+        "physics_step": 68.94800999999994,
+        "render_observe": 6.897863999999999,
+        "action_execute": 77.78030700000001,
+        "python_pipeline_overhead": 0.05249500000000751
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 68.25789999999887,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 62.72420599999967,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.2373249999992,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.2578070000004455,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.2093240000004002,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 24.87707699999969,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.966788999999472,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.16955099999894,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.7510449999994515,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.463324000000055,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 9.975505000000663,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08455299999954313,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.33372300000118,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.8834830000019664,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.66421,
+        7.668904,
+        4.635555,
+        2.653321,
+        10.793908,
+        15.767698,
+        11.517922,
+        3.502243,
+        3.155923,
+        7.303847,
+        2.116776
+      ]
+    },
+    {
+      "wall_ms": 84.685652,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.169774,
+        "reset": 0.220941,
+        "metrics": 0.054294999999999996,
+        "action_plan": 0.027657,
+        "inverse_kinematics": 5.2396780000000005,
+        "physics_step": 68.78458599999995,
+        "render_observe": 6.8569830000000005,
+        "action_execute": 77.472224,
+        "python_pipeline_overhead": 0.05355200000001048
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 68.09532800000045,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 62.58311599999916,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.048337000001034,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.2571990000000994,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.202267000001589,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 24.948527999999136,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.945730999999287,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.164826999998096,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.753777000000123,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.40285100000105,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 9.832096999999818,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08463000000097365,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.279533999997534,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.877064999999516,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.744373,
+        7.788445,
+        4.418403,
+        2.83749,
+        10.535356,
+        15.741627,
+        11.464045,
+        3.40838,
+        3.1037,
+        7.311765,
+        2.11864
+      ]
+    },
+    {
+      "wall_ms": 84.51239,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.17947599999999997,
+        "reset": 0.218361,
+        "metrics": 0.05759,
+        "action_plan": 0.027615,
+        "inverse_kinematics": 5.2787299999999995,
+        "physics_step": 68.64745299999996,
+        "render_observe": 6.728564000000001,
+        "action_execute": 77.428537,
+        "python_pipeline_overhead": 0.05172299999998131
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 67.9263630000036,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 62.43883300000108,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 31.984585000002287,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.2035799999984294,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.1975490000019073,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 24.93672300000188,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.912161999997111,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.130858999998711,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.7305060000007977,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.42805200000108,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 9.807048000003704,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08402599999923765,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.283456000000799,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.8988639999977845,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.513201,
+        7.599283,
+        4.664528,
+        2.814852,
+        10.648048,
+        15.789238,
+        11.506017,
+        3.462878,
+        2.992435,
+        7.333254,
+        2.104803
+      ]
+    },
+    {
+      "wall_ms": 85.961234,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.179379,
+        "reset": 0.227315,
+        "metrics": 0.051951,
+        "action_plan": 0.028835,
+        "inverse_kinematics": 5.3591229999999985,
+        "physics_step": 69.811281,
+        "render_observe": 6.9056809999999995,
+        "action_execute": 78.696371,
+        "python_pipeline_overhead": 0.05108099999999638
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 69.11021899999703,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 63.590688999998754,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.274001000000666,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.2875399999989785,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.1882379999981207,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 25.71710100000013,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.958575999999715,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.171420000001259,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.7415349999979624,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.43654599999622,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 10.034463999999854,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.0841239999997967,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.270999999998584,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.919098000001012,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.53102,
+        7.66705,
+        4.462146,
+        2.814758,
+        11.244817,
+        15.818908,
+        11.557736,
+        3.660643,
+        3.191716,
+        7.521103,
+        2.226474
+      ]
+    },
+    {
+      "wall_ms": 87.25234,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.18145699999999995,
+        "reset": 0.221948,
+        "metrics": 0.052517999999999995,
+        "action_plan": 0.027247,
+        "inverse_kinematics": 5.468518,
+        "physics_step": 71.01144199999995,
+        "render_observe": 6.8230189999999995,
+        "action_execute": 80.07582299999999,
+        "python_pipeline_overhead": 0.05178500000000952
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 70.29821300000272,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 64.55717999999911,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 33.19847000000231,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.3207059999935673,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.227581999998506,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 25.676130999996772,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 5.150117000005339,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.298204999998557,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.8172489999969121,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.92905199999861,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 10.2586579999967,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08271700000150872,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.629091999997839,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 7.053316000002918,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.594027,
+        7.70687,
+        4.427502,
+        2.839189,
+        10.695002,
+        17.753772,
+        11.850457,
+        3.690874,
+        3.013701,
+        7.361235,
+        2.143194
+      ]
+    },
+    {
+      "wall_ms": 84.128846,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.17109300000000002,
+        "reset": 0.230034,
+        "metrics": 0.050009,
+        "action_plan": 0.027062,
+        "inverse_kinematics": 5.288603999999999,
+        "physics_step": 68.77583399999999,
+        "render_observe": 6.268382000000001,
+        "action_execute": 77.504548,
+        "python_pipeline_overhead": 0.04881099999998639
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 68.08387300000207,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 62.5339749999958,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.18338400000298,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.271587000001186,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.2283189999993116,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 24.722350000000006,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.989313000003159,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.179253000003214,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.7483009999998966,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.458977000000651,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 9.913295999999349,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08416399999788826,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.318379999995184,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.894818000000247,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.503454,
+        7.630343,
+        4.262483,
+        2.999221,
+        10.536546,
+        15.995427,
+        11.449851,
+        3.508064,
+        2.989125,
+        7.442202,
+        2.187832
+      ]
+    },
+    {
+      "wall_ms": 83.679146,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.15895600000000001,
+        "reset": 0.218644,
+        "metrics": 0.049884,
+        "action_plan": 0.027851,
+        "inverse_kinematics": 5.214397000000001,
+        "physics_step": 68.81317600000001,
+        "render_observe": 5.898747,
+        "action_execute": 77.436166,
+        "python_pipeline_overhead": 0.04785400000000095
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 68.10641900000269,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 62.54078500000071,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.27751600000206,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.281185999999381,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.216772000002031,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 24.637857999999845,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.999030000002902,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.2162860000004585,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.7548239999986004,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.477332000000231,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 9.934943999995728,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08400900000160583,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.332832000001566,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.897545999999699,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.629172,
+        7.744141,
+        4.29696,
+        2.607994,
+        10.606046,
+        15.82593,
+        11.268459,
+        3.514764,
+        3.176424,
+        7.466141,
+        2.300135
+      ]
+    },
+    {
+      "wall_ms": 83.473937,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.15586200000000003,
+        "reset": 0.207428,
+        "metrics": 0.048111,
+        "action_plan": 0.026018,
+        "inverse_kinematics": 5.268263,
+        "physics_step": 68.75467399999998,
+        "render_observe": 5.726647999999999,
+        "action_execute": 77.41673099999998,
+        "python_pipeline_overhead": 0.04900100000001828
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 68.04993400000026,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 62.55259199999952,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.03845600000032,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.232539999998063,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.1977499999994423,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 24.96065000000258,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.928167000006423,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.13348399999658,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.7271929999940205,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.433432999995222,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 9.862634000001425,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08428399999904634,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.307260000000704,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.875587000000238,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.522781,
+        7.734152,
+        4.628225,
+        2.978504,
+        10.598004,
+        15.781107,
+        11.315399,
+        3.461611,
+        2.976089,
+        7.321137,
+        2.099722
+      ]
+    },
+    {
+      "wall_ms": 85.76466,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.17739,
+        "reset": 0.213498,
+        "metrics": 0.051941,
+        "action_plan": 0.027953,
+        "inverse_kinematics": 5.302075,
+        "physics_step": 70.06615200000002,
+        "render_observe": 6.547477,
+        "action_execute": 78.87497299999998,
+        "python_pipeline_overhead": 0.04881800000002556
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 69.36439199999845,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 63.79285799999912,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.354975000002725,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.2962209999951586,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.2156779999994427,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 25.801960999999316,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 5.002693000000891,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.208727000002966,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.7488510000092106,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.461664999992685,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 10.047570000000228,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08438899999663185,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.295813999995682,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.91863999999609,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.72689,
+        7.641967,
+        4.453782,
+        2.959858,
+        11.215472,
+        15.751776,
+        11.680013,
+        3.681986,
+        3.155112,
+        7.314534,
+        2.293583
+      ]
+    },
+    {
+      "wall_ms": 85.616455,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.17220699999999997,
+        "reset": 0.242775,
+        "metrics": 0.050019999999999995,
+        "action_plan": 0.026636,
+        "inverse_kinematics": 5.268899000000001,
+        "physics_step": 70.083124,
+        "render_observe": 6.402982,
+        "action_execute": 78.84256900000001,
+        "python_pipeline_overhead": 0.05147299999998722
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 69.39143799999714,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 63.85643199999769,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.2987400000021,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.2808190000044313,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.2225629999995657,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 25.9306829999999,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.968458999999648,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.17268100000301,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.737120000002923,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.425925999997924,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 10.061512999995692,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08412899999887813,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.2734840000012735,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.906972999996208,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.625466,
+        7.78984,
+        4.524998,
+        2.815099,
+        11.303414,
+        16.069677,
+        11.677918,
+        3.610574,
+        2.989906,
+        7.302197,
+        2.13348
+      ]
+    },
+    {
+      "wall_ms": 83.574362,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.158594,
+        "reset": 0.214243,
+        "metrics": 0.048623,
+        "action_plan": 0.025797,
+        "inverse_kinematics": 5.216707,
+        "physics_step": 68.91655599999996,
+        "render_observe": 5.714935,
+        "action_execute": 77.522486,
+        "python_pipeline_overhead": 0.04827799999999627
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 68.22299999999437,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 62.68268100000163,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.11849799999955,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.273270999997413,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.2003919999941104,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 24.96963500000171,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.971182999998769,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.183971000001009,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.740575000010125,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.410375000005748,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 9.89257599999327,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.084196999997177,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.279548000003189,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.884180999993772,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.759511,
+        7.667327,
+        4.44891,
+        2.761752,
+        10.463499,
+        15.697836,
+        11.503281,
+        3.644427,
+        2.990412,
+        7.295735,
+        2.289796
+      ]
+    },
+    {
+      "wall_ms": 83.56487,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.154573,
+        "reset": 0.218725,
+        "metrics": 0.047806,
+        "action_plan": 0.025989,
+        "inverse_kinematics": 5.232545,
+        "physics_step": 68.98975000000006,
+        "render_observe": 5.617241,
+        "action_execute": 77.610183,
+        "python_pipeline_overhead": 0.044926000000003796
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 68.29845700000203,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 62.76375299999759,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.215342999998285,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.2587030000039707,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.205363999994713,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 24.956508999998572,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.963720000001004,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.1802070000113165,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.74366500000378,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.46972900000465,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 9.930229999997486,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.09211299999556388,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.324688999993612,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.898867999999059,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.69278,
+        7.599551,
+        4.401858,
+        2.66528,
+        10.784739,
+        15.807794,
+        11.372342,
+        3.567797,
+        3.144968,
+        7.278461,
+        2.294613
+      ]
+    },
+    {
+      "wall_ms": 82.848439,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.15495399999999998,
+        "reset": 0.201895,
+        "metrics": 0.046394000000000005,
+        "action_plan": 0.024511,
+        "inverse_kinematics": 5.1072890000000015,
+        "physics_step": 68.39006300000003,
+        "render_observe": 5.683533000000001,
+        "action_execute": 76.84749099999999,
+        "python_pipeline_overhead": 0.0446150000000074
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 67.70325800000299,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 62.206484000002504,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.058372999996585,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.2485070000036753,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.2013419999983288,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 24.58025700000399,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.929378000000373,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.119898000000456,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.7294519999893065,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.422417000006904,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 9.902052999998467,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08413599999301802,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.300875000006313,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.875279999991601,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.758728,
+        7.677183,
+        4.259483,
+        2.704293,
+        10.436691,
+        15.704021,
+        11.320411,
+        3.617192,
+        2.991267,
+        7.260852,
+        2.11737
+      ]
+    },
+    {
+      "wall_ms": 84.210418,
+      "simulated_seconds": 4.409999999999736,
+      "actions": 11,
+      "success": true,
+      "stages_ms": {
+        "state_read": 0.15740400000000002,
+        "reset": 0.179359,
+        "metrics": 0.04807,
+        "action_plan": 0.024265,
+        "inverse_kinematics": 5.208262,
+        "physics_step": 69.60580200000003,
+        "render_observe": 5.728512,
+        "action_execute": 78.18702400000001,
+        "python_pipeline_overhead": 0.04318800000000067
+      },
+      "counts": {
+        "state_reads": 23,
+        "metrics_calls": 2,
+        "ik_calls": 11,
+        "physics_calls": 441,
+        "physics_substeps": 2205,
+        "observations": 11
+      },
+      "mujoco_timers": {
+        "step": {
+          "total_ms": 68.9146239999987,
+          "count": 2205
+        },
+        "forward": {
+          "total_ms": 63.38974200000358,
+          "count": 2205
+        },
+        "position": {
+          "total_ms": 32.292929000003134,
+          "count": 2205
+        },
+        "velocity": {
+          "total_ms": 3.2719389999991133,
+          "count": 2205
+        },
+        "actuation": {
+          "total_ms": 1.227941999995874,
+          "count": 2205
+        },
+        "constraint": {
+          "total_ms": 25.475205999999197,
+          "count": 2205
+        },
+        "advance": {
+          "total_ms": 4.959651999999259,
+          "count": 2205
+        },
+        "pos_kinematics": {
+          "total_ms": 5.210234000002645,
+          "count": 2205
+        },
+        "pos_inertia": {
+          "total_ms": 1.7426220000091863,
+          "count": 2205
+        },
+        "pos_collision": {
+          "total_ms": 14.445178999996644,
+          "count": 2205
+        },
+        "pos_make": {
+          "total_ms": 10.000104999998483,
+          "count": 2205
+        },
+        "pos_project": {
+          "total_ms": 0.08397100000623325,
+          "count": 2205
+        },
+        "col_broadphase": {
+          "total_ms": 7.282807999995811,
+          "count": 2205
+        },
+        "col_narrowphase": {
+          "total_ms": 6.915547000009736,
+          "count": 2205
+        }
+      },
+      "action_ms": [
+        8.571599,
+        7.552913,
+        4.327364,
+        2.945335,
+        11.127756,
+        15.719212,
+        11.574178,
+        3.629746,
+        2.968817,
+        7.479119,
+        2.290985
+      ]
+    }
+  ]
+}
