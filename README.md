@@ -238,6 +238,26 @@ with PandaRolloutPool(workers=None, sleep_mode="auto") as pool:
 协议见 [libero_contract.json](benchmarks/libero_contract.json)。没有真实
 checkpoint 和任务依赖时，仓库不会虚构 pi05 的准确率。
 
+如果要看每个任务的耗时构成，使用分阶段 profiler。它为每个任务保留
+`episodes_detail`，并在 `stages` 中给出中位数、P95、总耗时和相对整个
+episode 的占比。环境构造、reset、策略推理、环境 step、MuJoCo 物理、碰撞、
+约束、渲染、环境其余逻辑和指标统计分别记录。碰撞与约束计时来自 MuJoCo
+内部 timer，属于物理时间的嵌套项，模块占比不能直接相加。
+
+```bash
+.venv/bin/python benchmarks/libero_profile.py \
+  --suite libero_10 --tasks all --episodes 10 --max-steps 500 \
+  --policy-factory your_package:make_policy --checkpoint /path/to/checkpoint \
+  --device cuda --camera-height 256 --camera-width 256 \
+  --output results/libero_profile_original.json
+```
+
+原始 MuJoCo 和 RUA-Sim 必须使用相同任务顺序、种子、相机分辨率、策略
+checkpoint、最大步数和并发资源。当前默认环境工厂调用官方 LIBERO
+`OffScreenRenderEnv`。接入原生 RUA-Sim LIBERO 工厂时，用 `--env-factory`
+替换它，才能得到两套仿真器的逐任务对照。没有真实策略 checkpoint 时，
+只能报告环境耗时，不能把成功率当作测评结论。
+
 ### Isaac Sim 并发加速接入
 
 Isaac Sim 使用单个 Kit 进程和 GPU 物理时，线程数不能直接替代环境批处理。

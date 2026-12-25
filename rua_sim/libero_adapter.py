@@ -99,7 +99,17 @@ def make_libero_env(
     if not 0 <= task_id < task_suite.n_tasks:
         raise IndexError(f"task_id {task_id} outside suite with {task_suite.n_tasks} tasks")
     task = task_suite.get_task(task_id)
-    bddl = Path(task.problem_folder) / task.bddl_file
+    # LIBERO stores task names relative to its configured BDDL root. Passing
+    # that relative name directly to OffScreenRenderEnv works only when the
+    # current working directory happens to be the package root. Resolve it
+    # through LIBERO's own path configuration so remote evaluation is stable.
+    try:
+        from libero.libero import get_libero_path
+
+        bddl_root = Path(get_libero_path("bddl_files"))
+    except (AttributeError, KeyError, TypeError):
+        bddl_root = Path(__file__).resolve().parent
+    bddl = bddl_root / task.problem_folder / task.bddl_file
     options = {
         "bddl_file_name": str(bddl),
         "camera_heights": camera_height,
