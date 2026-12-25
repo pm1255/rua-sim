@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from rua_sim import (
+    AsyncChunkExecutor,
     PandaRolloutPool,
     PandaWorkcell,
     Workcell,
@@ -91,4 +92,42 @@ def test_parallel_pool_accepts_numeric_joint_chunks():
         result = pool.submit_joint_chunk(0, targets, physics=False).result()
     assert result["profile"]["physics_steps"] == 0
     assert result["profile"]["kinematic_samples"] == 3
+
+
+def test_async_speculation_accepts_small_error_and_replans_large_error():
+    env = PandaWorkcell(seed=0)
+    start = np.asarray(env.command)
+    target = start.copy()
+    target[0] += 0.02
+    chunk = np.linspace(start, target, 8)
+    with AsyncChunkExecutor(env, workers=2) as runner:
+        accepted = runner.execute_joint_chunk(
+            chunk,
+            threshold=0.5,
+            next_policy=lambda preview: preview["trajectory"].shape,
+        )
+    assert accepted.accepted
+    assert accepted.next_action == (8, env.model.nq)
+
+    env.reset(0)
+    with AsyncChunkExecutor(env, workers=2) as runner:
+        rejected = runner.execute_joint_chunk(
+            chunk,
+            threshold=0.0,
+            replan=lambda _state: "fresh-plan",
+        )
+    assert rejected.replan_required
+    assert rejected.next_action == "fresh-plan"
+
+
+def test_async_dynamic_preview_matches_the_same_chunk():
+    env = PandaWorkcell(seed=0)
+    start = np.asarray(env.command)
+    target = start.copy()
+    target[0] += 0.01
+    chunk = np.linspace(start, target, 6)
+    with AsyncChunkExecutor(env, workers=2, preview_physics=True) as runner:
+        result = runner.execute_joint_chunk(chunk, threshold=1e-9, physics=True)
+    assert result.accepted
+    assert result.deviation == pytest.approx(0.0, abs=1e-12)
 

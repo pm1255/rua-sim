@@ -168,6 +168,34 @@ with PandaRolloutPool(workers=4) as pool:
     results = [future.result() for future in futures]
 ```
 
+### 异步预测和偏差回退
+
+单个环境的时间方向动力学仍然有状态依赖，不能把真实接触物理的所有时间步
+直接并行。`AsyncChunkExecutor` 在独立 `MjData` 分支上生成一个便宜的运动学
+预览，同时让真实环境执行当前 chunk。预览可以交给下一个策略调用或渲染准备。
+执行结束后比较真实 qpos 和预览 qpos，偏差超过阈值就丢弃下一步预测，并由
+调用方的 `replan` 回调重新规划。
+
+```python
+from rua_sim import AsyncChunkExecutor
+
+with AsyncChunkExecutor(env, workers=2) as runner:
+    result = runner.execute_joint_chunk(
+        joint_chunk,
+        threshold=0.03,
+        next_policy=lambda preview: policy(preview),
+        replan=lambda actual_state: policy(actual_state),
+        physics=True,
+    )
+    if result.replan_required:
+        next_chunk = result.next_action
+```
+
+默认预览不执行第二次完整动力学，因此它适合与当前物理执行重叠。把
+`preview_physics=True` 打开可以得到更精确的预测，但会重复物理计算，不能
+作为加速路径。这个接口不会替调用方管理 LLM 上下文，是否删除历史和如何
+重新推理由 `replan` 回调负责。
+
 `ActiveSet` 当前只做保守查询，不直接修改共享模型的碰撞过滤或休眠标志。这样可以先验证“局部物体集合”与完整 MuJoCo 接触结果的一致性，再根据 GPU 基准增加选择性渲染和碰撞对过滤。`bench-gpu` 已提供 MuJoCo Warp 的 CUDA Graph 批量参考路径，在线视觉闭环和多卡调度仍需继续接入。
 
 本机 v0.3 快速基准见 [v3-benchmark.json](results/v3-benchmark.json)。本次 4 个 Panda 质量试验全部成功，4 分支复制和连续队列均通过。该文件记录的是 Apple Silicon CPU 参考结果，不能替代 4×4090 的吞吐、显存和多卡通信测试。

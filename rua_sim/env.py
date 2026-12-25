@@ -255,6 +255,33 @@ class Workcell:
             raise RuntimeError("Simulation became unstable")
         return states if states is not None else self.state()
 
+    def predict_task_chunk(self, targets, *, physics=False, source_data=None):
+        """Predict a task-space chunk on a private MuJoCo state branch."""
+
+        values = validate_trajectory(targets, width=4)
+        controls = inverse_kinematics(values)
+        branch = source_data if source_data is not None else mj.MjData(self.model)
+        if source_data is None:
+            mj.mj_copyData(branch, self.model, self.data)
+        elif getattr(branch, "model", None) is not self.model:
+            raise ValueError("source_data belongs to another model")
+        samples = []
+        for control in controls:
+            branch.ctrl[:] = control
+            if physics:
+                mj.mj_step(self.model, branch, nstep=self.physics_substeps)
+            else:
+                branch.qpos[:6] = control
+                mj.mj_forward(self.model, branch)
+            samples.append(branch.qpos.copy())
+        return {
+            "qpos": branch.qpos.copy(),
+            "qvel": branch.qvel.copy(),
+            "tcp": branch.site("tcp").xpos.copy(),
+            "trajectory": np.stack(samples),
+            "time": float(branch.time),
+        }
+
     def execute_chunk(self, actions, *, return_state=True):
         """Execute a sequence of tool actions and copy state only once."""
 

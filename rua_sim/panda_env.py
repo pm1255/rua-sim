@@ -284,6 +284,45 @@ class PandaWorkcell:
             raise RuntimeError("Panda simulation became unstable")
         return states if states is not None else self.state()
 
+    def predict_joint_chunk(self, targets, *, physics=False, source_data=None):
+        """Predict a joint chunk on an independent ``MjData`` branch.
+
+        The live environment is never mutated. Kinematic prediction is the
+        default because it is cheap enough to overlap with real execution and
+        rendering. Dynamic prediction is available for accuracy checks, but it
+        duplicates the physical rollout and should not be used as a speed path.
+        """
+
+        values = validate_trajectory(targets)
+        if values.shape[1] not in (7, 8):
+            raise ValueError("joint chunk must have width 7 or 8")
+        branch = source_data if source_data is not None else mj.MjData(self.model)
+        if source_data is None:
+            mj.mj_copyData(branch, self.model, self.data)
+        elif getattr(branch, "model", None) is not self.model:
+            raise ValueError("source_data belongs to another model")
+        gap = float(branch.qpos[7])
+        samples = []
+        for target in values:
+            if values.shape[1] == 8:
+                gap = float(target[7])
+            if physics:
+                branch.ctrl[:7] = target[:7]
+                branch.ctrl[7] = gap
+                mj.mj_step(self.model, branch, nstep=self.physics_substeps)
+            else:
+                branch.qpos[:7] = target[:7]
+                branch.qpos[7:9] = gap
+                mj.mj_forward(self.model, branch)
+            samples.append(branch.qpos.copy())
+        return {
+            "qpos": branch.qpos.copy(),
+            "qvel": branch.qvel.copy(),
+            "tcp": branch.site(self._site).xpos.copy(),
+            "trajectory": np.stack(samples),
+            "time": float(branch.time),
+        }
+
     def execute_chunk(self, actions, *, return_state=True):
         """Execute a sequence of tool actions and copy state only once."""
 
