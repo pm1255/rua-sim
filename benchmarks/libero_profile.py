@@ -122,6 +122,8 @@ class _Instrumentation:
         self.render_calls = 0
         self.controller_s = 0.0
         self.controller_calls = 0
+        self.sim_forward_s = 0.0
+        self.sim_forward_calls = 0
         self.sim_step_s = 0.0
         self.sim_step_calls = 0
         self._patched = []
@@ -186,6 +188,18 @@ class _Instrumentation:
                     self.sim_step_calls += 1
 
             self._patch(type(sim), "step", timed_class_step)
+        if sim is not None and callable(getattr(sim, "forward", None)):
+            class_original_forward = getattr(type(sim), "forward")
+
+            def timed_class_forward(owner, *args, **kwargs):
+                started = perf_counter()
+                try:
+                    return class_original_forward(owner, *args, **kwargs)
+                finally:
+                    self.sim_forward_s += perf_counter() - started
+                    self.sim_forward_calls += 1
+
+            self._patch(type(sim), "forward", timed_class_forward)
         if sim is not None and callable(getattr(sim, "render", None)):
             # LIBERO's hard reset may replace the MjSim instance. Patching the
             # class keeps the render timer attached to the replacement too.
@@ -244,6 +258,8 @@ class _Instrumentation:
         self.render_calls = 0
         self.controller_s = 0.0
         self.controller_calls = 0
+        self.sim_forward_s = 0.0
+        self.sim_forward_calls = 0
         self.sim_step_s = 0.0
         self.sim_step_calls = 0
         sim = self._sim_from(self.adapted_env.env)
@@ -269,6 +285,8 @@ class _Instrumentation:
             "render_calls": int(self.render_calls),
             "controller_time_s": float(self.controller_s),
             "controller_calls": int(self.controller_calls),
+            "sim_forward_time_s": float(self.sim_forward_s),
+            "sim_forward_calls": int(self.sim_forward_calls),
         }
         sim = self._sim_from(self.adapted_env.env)
         data = getattr(sim, "data", None) if sim is not None else None
@@ -389,6 +407,7 @@ def evaluate_task(
                     "render_time_s": instrumented["render_time_s"],
                     "env_nonphysics_nonrender_s": nonphysics_s,
                     "controller_time_s": instrumented["controller_time_s"],
+                    "sim_forward_time_s": instrumented["sim_forward_time_s"],
                     "env_nonphysics_nonrender_noncontroller_s": max(
                         0.0,
                         nonphysics_s - instrumented["controller_time_s"],
@@ -418,6 +437,7 @@ def evaluate_task(
         "env_nonphysics_nonrender_s",
         "controller_time_s",
         "env_nonphysics_nonrender_noncontroller_s",
+        "sim_forward_time_s",
         "collision_time_s",
         "constraint_time_s",
         "forward_time_s",
@@ -430,6 +450,7 @@ def evaluate_task(
         "constraint_time_s",
         "forward_time_s",
     }
+    nested_controller_keys = {"sim_forward_time_s"}
     forward_timer_median = _summary(episodes_rows, "mujoco_forward_timer_s")[
         "median_s"
     ]
@@ -439,6 +460,14 @@ def evaluate_task(
             stage_summary[key]["share_of_mujoco_forward_timer"] = (
                 stage_summary[key]["median_s"] / forward_timer_median
                 if forward_timer_median
+                else 0.0
+            )
+        elif key in nested_controller_keys:
+            stage_summary[key]["nested_in_controller"] = True
+            controller_median = stage_summary["controller_time_s"]["median_s"]
+            stage_summary[key]["share_of_controller"] = (
+                stage_summary[key]["median_s"] / controller_median
+                if controller_median
                 else 0.0
             )
         else:

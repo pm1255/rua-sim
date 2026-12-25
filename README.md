@@ -241,10 +241,11 @@ checkpoint 和任务依赖时，仓库不会虚构 pi05 的准确率。
 如果要看每个任务的耗时构成，使用分阶段 profiler。它为每个任务保留
 `episodes_detail`，并在 `stages` 中给出中位数、P95、总耗时和相对整个
 episode 的占比。环境构造、reset、策略推理、环境 step、MuJoCo 物理、碰撞、
-约束、渲染、robosuite 控制器、环境其余逻辑和指标统计分别记录。碰撞与约束计时来自 MuJoCo
+约束、渲染、robosuite 控制器、显式 `sim.forward`、环境其余逻辑和指标统计分别记录。碰撞与约束计时来自 MuJoCo
 内部 timer，属于物理时间的嵌套项，模块占比不能直接相加。报告中的
 `share_of_episode` 只用于可以相加的墙钟阶段。碰撞、约束和 forward 使用
 `share_of_mujoco_forward_timer`，它表示 MuJoCo 内部 forward timer 中的比例。
+`sim.forward` 使用 `share_of_controller`，因为控制器更新有时会调用它。
 
 ```bash
 .venv/bin/python benchmarks/libero_profile.py \
