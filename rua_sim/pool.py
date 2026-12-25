@@ -130,8 +130,7 @@ class RolloutPool:
         env.reset(seed)
         if actions is None:
             actions = pick_and_place(env)
-        for action in actions:
-            env.execute(action)
+        env.execute_chunk(actions)
         return {"seed": seed, **env.state(), **env.metrics()}
 
     def submit(self, seed, actions=None):
@@ -198,8 +197,10 @@ class PandaRolloutPool:
             self._local.env = PandaWorkcell(self.config, cache_dir=self.cache_dir)
         env = self._local.env
         env.reset(seed)
-        for action in panda_pick_and_place(env) if actions is None else actions:
-            env.execute(action, return_state=False)
+        env.execute_chunk(
+            panda_pick_and_place(env) if actions is None else actions,
+            return_state=False,
+        )
         return {"seed": seed, **env.state(), **env.metrics()}
 
     def submit(self, seed, actions=None):

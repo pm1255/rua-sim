@@ -99,6 +99,37 @@ Panda 当前是自包含的 primitive 版本，重点是关节控制、接触和
 
 ## v0.3 批量执行层
 
+### RUA action chunk 和轨迹回放
+
+本次更新增加了三个执行入口，用来把策略、控制器、物理和渲染频率分开。
+`control_hz` 默认是 100，模型物理步长仍然是 0.002 秒。设为 50 时，每个
+控制目标保持 10 个物理子步，设为 25 时保持 20 个物理子步。这个参数改变
+控制器更新频率，正式评测前需要重新验证轨迹和成功率。
+
+```python
+import numpy as np
+from rua_sim import PandaWorkcell
+
+with PandaWorkcell(control_hz=100) as env:
+    # 预插值的 [time, 7 joints + gripper gap] action chunk
+    chunk = np.asarray([[*env.command[:7], env.command[7]]])
+    env.execute_joint_chunk(chunk, physics=True)
+
+    # RUA 已经输出完整轨迹时，只更新 qpos 和派生状态，不做 mj_step
+    env.playback_qpos(chunk, dt=0.01, render_every=2)
+```
+
+`PandaWorkcell.execute_joint_chunk` 直接接受 `[T, 7]` 或 `[T, 8]` 的预插值
+关节目标。动态路径每个目标推进一批物理子步，运动学路径设置 qpos 后只调用
+一次 `mj_forward`。`Workcell.execute_task_chunk` 接受 `[T, 4]` 的 SCARA
+`x, y, z, gap` 轨迹。两种工作单元都支持 `execute_chunk`，它会在整个工具
+动作块结束后才复制一次状态。
+
+运动学回放不执行碰撞、摩擦、约束或物体接触，因此适合 RUA 轨迹的视觉回放
+和数据生成。需要接触反馈或 LIBERO 成功率时使用动态路径。每个环境都提供
+`profile()`，可读取 `control_updates`、`physics_steps`、`forward_calls` 和
+`kinematic_samples`，用来确认优化是否真正减少了底层调用。
+
 v0.3 把一次 RUA rollout 拆成四个可替换组件。它们都能在 CPU 上运行，接口为后续 GPU 后端保留了相同的状态边界。
 
 | 组件 | 入口 | 当前职责 |

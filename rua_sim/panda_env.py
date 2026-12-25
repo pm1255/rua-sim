@@ -11,6 +11,7 @@ import mujoco as mj
 import numpy as np
 
 from .panda_scene import PandaConfig, shared_panda_model
+from .trajectory import validate_trajectory
 
 PANDA_HOME = np.array([0.0, -0.4, 0.0, -2.25, 0.0, 1.85, 0.75, 0.04], dtype=float)
 BLOCK = (0.35, -0.04)
@@ -44,7 +45,13 @@ class PandaWorkcell:
     """One independent Panda rollout. Model is read-only and data is private."""
 
     def __init__(
-        self, config=PandaConfig(), *, seed=0, cache_dir=None, reference=False
+        self,
+        config=PandaConfig(),
+        *,
+        seed=0,
+        cache_dir=None,
+        reference=False,
+        control_hz=100,
     ):
         self.config = config
         self.model = shared_panda_model(
@@ -52,6 +59,22 @@ class PandaWorkcell:
         )
         self.data = mj.MjData(self.model)
         self.reference = reference
+        if not np.isfinite(control_hz) or control_hz <= 0:
+            raise ValueError("control_hz must be positive")
+        physics_hz = 1.0 / self.model.opt.timestep
+        substeps = physics_hz / float(control_hz)
+        if abs(substeps - round(substeps)) > 1e-9 or substeps < 1:
+            raise ValueError(
+                "control_hz must divide the MuJoCo physics frequency exactly"
+            )
+        self.control_hz = float(control_hz)
+        self.physics_substeps = int(round(substeps))
+        self._profile = {
+            "control_updates": 0,
+            "physics_steps": 0,
+            "forward_calls": 0,
+            "kinematic_samples": 0,
+        }
         self._camera = None
         # Reuse IK workspaces across action calls. Creating MjData and Jacobian
         # arrays in every IK solve shows up in high-throughput rollouts.
@@ -71,11 +94,14 @@ class PandaWorkcell:
         self.reset(seed)
 
     def reset(self, seed=0):
+        for key in self._profile:
+            self._profile[key] = 0
         mj.mj_copyData(self.data, self.model, settled(self.model))
         if seed is not None:
             rng = np.random.default_rng(seed)
             self.data.qpos[9:11] += rng.uniform(-0.025, 0.025, 2)
             mj.mj_forward(self.model, self.data)
+            self._profile["forward_calls"] += 1
         self.command = (*self.data.qpos[:7].copy(), OPEN)
         self.data.ctrl[:8] = self.command
         self.lifted = False
@@ -158,35 +184,175 @@ class PandaWorkcell:
         q_target = self.inverse_kinematics(target)
         q_start = np.asarray(self.command[:7])
         q_delta = q_target - q_start
-        n = ceil(duration * 100)
+        n = ceil(duration * self.control_hz)
         for index in range(1, n + 1):
             t = index / n
             s = t * t * t * (10 + t * (-15 + 6 * t))
             self._ctrl_buffer[:7] = q_start + s * q_delta
             self._ctrl_buffer[7] = gap
             self.data.ctrl[:8] = self._ctrl_buffer
+            self._profile["control_updates"] += 1
             if self.reference:
-                for _ in range(5):
+                for _ in range(self.physics_substeps):
                     mj.mj_step(self.model, self.data)
             else:
-                mj.mj_step(self.model, self.data, nstep=5)
-            if (
-                not self.lifted
-                and self.data.qpos[11] > 0.075
-                and self.data.qpos[7] + self.data.qpos[8] < 0.03
-            ):
-                touched = set()
-                for a, b in self.data.contact.geom:
-                    if a == self._cube:
-                        touched.add(self.model.geom_bodyid[b])
-                    if b == self._cube:
-                        touched.add(self.model.geom_bodyid[a])
-                self.lifted = self._finger_bodies <= touched
+                mj.mj_step(self.model, self.data, nstep=self.physics_substeps)
+            self._profile["physics_steps"] += self.physics_substeps
+            self._update_lifted()
         self.command = (*q_target, float(gap))
         self.turns += 1
         if self.data.warning.number.any() or not np.isfinite(self.data.qpos).all():
             raise RuntimeError("Panda simulation became unstable")
         return self.state() if return_state else None
+
+    def _update_lifted(self):
+        if (
+            self.lifted
+            or self.data.qpos[11] <= 0.075
+            or self.data.qpos[7] + self.data.qpos[8] >= 0.03
+        ):
+            return
+        touched = set()
+        for a, b in self.data.contact.geom:
+            if a == self._cube:
+                touched.add(self.model.geom_bodyid[b])
+            if b == self._cube:
+                touched.add(self.model.geom_bodyid[a])
+        self.lifted = self._finger_bodies <= touched
+
+    def execute_joint_chunk(
+        self,
+        targets,
+        *,
+        physics=True,
+        dt=None,
+        render_every=0,
+        render_callback=None,
+        return_states=False,
+    ):
+        """Execute a pre-interpolated Panda action chunk.
+
+        ``targets`` has shape ``[time, 8]`` for seven joint targets followed by
+        gripper gap, or ``[time, 7]`` when the current gap should be held. In
+        dynamic mode each target is applied once and the configured number of
+        MuJoCo substeps is advanced. In kinematic mode the chunk is passed to
+        :meth:`playback_qpos`, which skips dynamics and contact solving.
+        """
+
+        if type(render_every) is not int or render_every < 0:
+            raise ValueError("render_every must be a non-negative integer")
+        if render_callback is not None and render_every == 0:
+            raise ValueError("render_every must be positive when a callback is set")
+        values = validate_trajectory(targets)
+        if values.shape[1] not in (7, 8):
+            raise ValueError("joint chunk must have width 7 or 8")
+        if not physics:
+            return self.playback_qpos(
+                values if values.shape[1] == 8 else np.column_stack(
+                    (values, np.full(len(values), self.command[7]))
+                ),
+                dt=dt,
+                render_every=render_every,
+                render_callback=render_callback,
+                return_states=return_states,
+            )
+        if dt is not None:
+            raise ValueError("dt is controlled by the MuJoCo physics timestep")
+        gap = float(self.command[7])
+        states = [] if return_states else None
+        for index, target in enumerate(values):
+            self._ctrl_buffer[:7] = target[:7]
+            if values.shape[1] == 8:
+                gap = float(target[7])
+            self._ctrl_buffer[7] = gap
+            self.data.ctrl[:8] = self._ctrl_buffer
+            self._profile["control_updates"] += 1
+            if self.reference:
+                for _ in range(self.physics_substeps):
+                    mj.mj_step(self.model, self.data)
+            else:
+                mj.mj_step(self.model, self.data, nstep=self.physics_substeps)
+            self._profile["physics_steps"] += self.physics_substeps
+            self._update_lifted()
+            if render_callback is not None and index % render_every == 0:
+                render_callback(self, index)
+            if states is not None:
+                states.append(self.state())
+        self.command = (*self._ctrl_buffer[:7].copy(), gap)
+        self.turns += 1
+        if self.data.warning.number.any() or not np.isfinite(self.data.qpos).all():
+            raise RuntimeError("Panda simulation became unstable")
+        return states if states is not None else self.state()
+
+    def execute_chunk(self, actions, *, return_state=True):
+        """Execute a sequence of tool actions and copy state only once."""
+
+        if actions is None:
+            raise ValueError("actions must be a non-empty sequence")
+        actions = tuple(actions)
+        if not actions:
+            return self.state() if return_state else None
+        for action in actions:
+            self.execute(action, return_state=False)
+        return self.state() if return_state else None
+
+    def playback_qpos(
+        self,
+        trajectory,
+        *,
+        dt=None,
+        render_every=0,
+        render_callback=None,
+        return_states=False,
+    ):
+        """Replay a precomputed full-state or robot-joint trajectory.
+
+        Width ``nq`` is interpreted as full MuJoCo qpos. Width 8 is interpreted
+        as seven Panda joint positions followed by gripper gap. The kinematic
+        path calls ``mj_forward`` once per supplied sample and skips controllers,
+        integration and contact solving, making it suitable for RUA trajectory
+        playback and visual data generation.
+        """
+
+        if render_every is None:
+            render_every = 0
+        if type(render_every) is not int or render_every < 0:
+            raise ValueError("render_every must be a non-negative integer")
+        if render_callback is not None and render_every == 0:
+            raise ValueError("render_every must be positive when a callback is set")
+        values = validate_trajectory(trajectory)
+        if values.shape[1] not in (8, self.model.nq):
+            raise ValueError(f"trajectory width must be 8 or {self.model.nq}")
+        if dt is not None and (not np.isfinite(dt) or dt <= 0):
+            raise ValueError("dt must be positive")
+        states = [] if return_states else None
+        for index, sample in enumerate(values):
+            if values.shape[1] == self.model.nq:
+                self.data.qpos[:] = sample
+            else:
+                self.data.qpos[:7] = sample[:7]
+                self.data.qpos[7:9] = sample[7]
+            if dt is not None:
+                self.data.time += float(dt)
+            mj.mj_forward(self.model, self.data)
+            self._profile["forward_calls"] += 1
+            self._profile["kinematic_samples"] += 1
+            if render_callback is not None and index % render_every == 0:
+                render_callback(self, index)
+            if states is not None:
+                states.append(self.state())
+        if values.shape[1] == 8:
+            self.command = (*values[-1, :7], float(values[-1, 7]))
+            self.data.ctrl[:8] = self.command
+        elif values.shape[1] == self.model.nq:
+            self.command = (*self.data.qpos[:7].copy(), float(self.data.qpos[7]))
+            self.data.ctrl[:8] = self.command
+        return states if states is not None else self.state()
+
+    def profile(self):
+        """Return low-level execution counters since construction/reset."""
+
+        return dict(self._profile)
 
     def move_to(self, x, y, z, duration=None, *, return_state=True):
         target = np.array([x, y, z], dtype=float)

@@ -11,6 +11,7 @@ import mujoco as mj
 import numpy as np
 
 from .scene import SceneConfig, shared_model
+from .trajectory import validate_trajectory
 
 GOAL = (0.128, -0.055)
 HOME = (0.0, -0.025, 0.145, 0.042)  # x, y, z, half aperture
@@ -64,12 +65,34 @@ class Workcell:
     """A single independent rollout. Do not mutate model or share data across threads."""
 
     def __init__(
-        self, config=SceneConfig(), *, seed=0, cache_dir=None, reference=False
+        self,
+        config=SceneConfig(),
+        *,
+        seed=0,
+        cache_dir=None,
+        reference=False,
+        control_hz=100,
     ):
         directory = Path(cache_dir).resolve() if cache_dir is not None else None
         self.model = shared_model(config, directory)
         self.data = mj.MjData(self.model)
         self.reference = reference
+        if not np.isfinite(control_hz) or control_hz <= 0:
+            raise ValueError("control_hz must be positive")
+        physics_hz = 1.0 / self.model.opt.timestep
+        substeps = physics_hz / float(control_hz)
+        if abs(substeps - round(substeps)) > 1e-9 or substeps < 1:
+            raise ValueError(
+                "control_hz must divide the MuJoCo physics frequency exactly"
+            )
+        self.control_hz = float(control_hz)
+        self.physics_substeps = int(round(substeps))
+        self._profile = {
+            "control_updates": 0,
+            "physics_steps": 0,
+            "forward_calls": 0,
+            "kinematic_samples": 0,
+        }
         self._camera = None
         self._cube = self.model.geom("cube").id
         self._pads = {self.model.geom(name).id for name in ("left_pad", "right_pad")}
@@ -77,12 +100,15 @@ class Workcell:
 
     def reset(self, seed=0):
         """Cheap independent reset. Use None for the nominal, centered scene."""
+        for key in self._profile:
+            self._profile[key] = 0
         if seed is not None:
             rng = np.random.default_rng(seed)
         mj.mj_copyData(self.data, self.model, settled(self.model))
         if seed is not None:
             self.data.qpos[6:8] += rng.uniform(-0.025, 0.025, 2)
             mj.mj_forward(self.model, self.data)
+            self._profile["forward_calls"] += 1
         self.command, self.lifted, self.turns = HOME, False, 0
         return self.state()
 
@@ -127,12 +153,12 @@ class Workcell:
             "reward": float(success),
         }
 
-    def _execute(self, target, duration):
+    def _execute(self, target, duration, *, return_state=True):
         if not np.isfinite(duration) or not 0.01 <= duration <= 10:
             raise ValueError("Duration must be in [0.01, 10] seconds")
-        # Plan the entire command before advancing. Low-level control runs at
-        # 100 Hz and physics at 500 Hz in both reference and optimized modes.
-        n = ceil(duration * 100)
+        # Plan the entire command before advancing. The low-level control rate
+        # is configurable while the MuJoCo physics rate stays unchanged.
+        n = ceil(duration * self.control_hz)
         t = np.arange(1, n + 1, dtype=float)[:, None] / n
         w = t * t * t * (10 + t * (-15 + 6 * t))
         points = np.asarray(self.command) + w * (np.asarray(target) - self.command)
@@ -141,11 +167,13 @@ class Workcell:
         d, m = self.data, self.model
         for ctrl in controls:
             d.ctrl[:] = ctrl
+            self._profile["control_updates"] += 1
             if self.reference:
-                for _ in range(5):
+                for _ in range(self.physics_substeps):
                     mj.mj_step(m, d)
             else:
-                mj.mj_step(m, d, nstep=5)
+                mj.mj_step(m, d, nstep=self.physics_substeps)
+            self._profile["physics_steps"] += self.physics_substeps
             if not self.lifted and d.qpos[8] > 0.075 and d.qpos[4:6].max() < 0.03:
                 # A flying or pushed cube cannot satisfy the grasp requirement.
                 touched = set()
@@ -156,41 +184,171 @@ class Workcell:
                         touched.add(a)
                 self.lifted = self._pads <= touched
         mj.mj_forward(m, d)
+        self._profile["forward_calls"] += 1
         if d.warning.number.any() or not np.isfinite(d.qpos).all():
             raise RuntimeError(
                 "Simulation became unstable, restore a snapshot or reset"
             )
         self.turns += 1
         self.command = tuple(target)
-        return self.state()
+        return self.state() if return_state else None
 
-    def move_to(self, x, y, z, duration=None):
+    def execute_task_chunk(
+        self,
+        targets,
+        *,
+        physics=True,
+        dt=None,
+        render_every=0,
+        render_callback=None,
+        return_states=False,
+    ):
+        """Execute a pre-interpolated SCARA chunk in task-space.
+
+        ``targets`` has shape ``[time, 4]`` for x, y, z and gripper gap. The
+        dynamic path applies each target once per control period. The
+        kinematic path converts the whole chunk to joint positions and only
+        runs ``mj_forward`` at the supplied samples.
+        """
+
+        if type(render_every) is not int or render_every < 0:
+            raise ValueError("render_every must be a non-negative integer")
+        if render_callback is not None and render_every == 0:
+            raise ValueError("render_every must be positive when a callback is set")
+        values = validate_trajectory(targets, width=4)
+        controls = inverse_kinematics(values)
+        if not physics:
+            return self.playback_qpos(
+                controls,
+                dt=dt,
+                render_every=render_every,
+                render_callback=render_callback,
+                return_states=return_states,
+            )
+        if dt is not None:
+            raise ValueError("dt is controlled by the MuJoCo physics timestep")
+        states = [] if return_states else None
+        for index, ctrl in enumerate(controls):
+            self.data.ctrl[:] = ctrl
+            self._profile["control_updates"] += 1
+            if self.reference:
+                for _ in range(self.physics_substeps):
+                    mj.mj_step(self.model, self.data)
+            else:
+                mj.mj_step(self.model, self.data, nstep=self.physics_substeps)
+            self._profile["physics_steps"] += self.physics_substeps
+            if not self.lifted and self.data.qpos[8] > 0.075 and self.data.qpos[4:6].max() < 0.03:
+                touched = set()
+                for a, b in self.data.contact.geom:
+                    if a == self._cube:
+                        touched.add(b)
+                    elif b == self._cube:
+                        touched.add(a)
+                self.lifted = self._pads <= touched
+            if render_callback is not None and index % render_every == 0:
+                render_callback(self, index)
+            if states is not None:
+                states.append(self.state())
+        self.command = tuple(values[-1])
+        self.turns += 1
+        if self.data.warning.number.any() or not np.isfinite(self.data.qpos).all():
+            raise RuntimeError("Simulation became unstable")
+        return states if states is not None else self.state()
+
+    def execute_chunk(self, actions, *, return_state=True):
+        """Execute a sequence of tool actions and copy state only once."""
+
+        if actions is None:
+            raise ValueError("actions must be a non-empty sequence")
+        actions = tuple(actions)
+        if not actions:
+            return self.state() if return_state else None
+        for action in actions:
+            self.execute(action, return_state=False)
+        return self.state() if return_state else None
+
+    def playback_qpos(
+        self,
+        trajectory,
+        *,
+        dt=None,
+        render_every=0,
+        render_callback=None,
+        return_states=False,
+    ):
+        """Replay a precomputed qpos trajectory without running dynamics.
+
+        Width ``model.nq`` means full MuJoCo qpos. Width 6 means the six
+        actuated SCARA joints, with the current cube state left untouched.
+        This mode is intended for visual trajectory playback and open-loop
+        data generation. It does not solve contacts or move the cube through
+        physical interaction.
+        """
+
+        if render_every is None:
+            render_every = 0
+        if type(render_every) is not int or render_every < 0:
+            raise ValueError("render_every must be a non-negative integer")
+        if render_callback is not None and render_every == 0:
+            raise ValueError("render_every must be positive when a callback is set")
+        values = validate_trajectory(trajectory)
+        if values.shape[1] not in (6, self.model.nq):
+            raise ValueError(f"trajectory width must be 6 or {self.model.nq}")
+        if dt is not None and (not np.isfinite(dt) or dt <= 0):
+            raise ValueError("dt must be positive")
+        states = [] if return_states else None
+        for index, sample in enumerate(values):
+            if values.shape[1] == self.model.nq:
+                self.data.qpos[:] = sample
+            else:
+                self.data.qpos[:6] = sample
+            if dt is not None:
+                self.data.time += float(dt)
+            mj.mj_forward(self.model, self.data)
+            self._profile["forward_calls"] += 1
+            self._profile["kinematic_samples"] += 1
+            if render_callback is not None and index % render_every == 0:
+                render_callback(self, index)
+            if states is not None:
+                states.append(self.state())
+        return states if states is not None else self.state()
+
+    def profile(self):
+        """Return low-level execution counters since construction/reset."""
+
+        return dict(self._profile)
+
+    def move_to(self, x, y, z, duration=None, *, return_state=True):
         """Move the gripper center, preserving its commanded aperture."""
         target = (float(x), float(y), float(z), self.command[3])
         if duration is None:
             duration = max(
                 0.28, 2.0 * np.linalg.norm(np.subtract(target[:3], self.command[:3]))
             )
-        return self._execute(target, duration)
+        return self._execute(target, duration, return_state=return_state)
 
-    def grip(self, close=True, duration=0.20):
-        return self._execute((*self.command[:3], CLOSED if close else OPEN), duration)
+    def grip(self, close=True, duration=0.20, *, return_state=True):
+        return self._execute(
+            (*self.command[:3], CLOSED if close else OPEN),
+            duration,
+            return_state=return_state,
+        )
 
-    def wait(self, seconds=0.12):
-        return self._execute(self.command, seconds)
+    def wait(self, seconds=0.12, *, return_state=True):
+        return self._execute(self.command, seconds, return_state=return_state)
 
-    def execute(self, action: dict):
+    def execute(self, action: dict, *, return_state=True):
         """Accept JSON tool arguments, without evaluating arbitrary Python."""
         if not isinstance(action, dict):
             raise ValueError("Expected a tool call dictionary")
         args = action.copy()
         tool = args.pop("tool", None)
         if tool == "move_to":
-            return self.move_to(**args)
+            return self.move_to(**args, return_state=return_state)
         if tool == "open" or tool == "close":
-            return self.grip(close=tool == "close", **args)
+            return self.grip(close=tool == "close", **args, return_state=return_state)
         if tool == "wait":
-            return self.wait(**args)
+            return self.wait(**args, return_state=return_state)
         raise ValueError(f"Unknown tool: {tool}")
 
     def observe(

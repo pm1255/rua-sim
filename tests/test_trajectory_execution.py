@@ -1,0 +1,84 @@
+import numpy as np
+import pytest
+
+from rua_sim import (
+    PandaWorkcell,
+    Workcell,
+    panda_pick_and_place,
+    pick_and_place,
+    quintic_blend,
+    resample_keyframes,
+)
+
+
+def test_quintic_chunk_has_exact_endpoint_and_no_duplicate_start():
+    values = quintic_blend([0.0, 1.0], [1.0, 3.0], 5)
+    assert values.shape == (5, 2)
+    np.testing.assert_array_equal(values[-1], [1.0, 3.0])
+    assert not np.array_equal(values[0], [0.0, 1.0])
+
+
+def test_resample_keyframes_has_expected_segment_count():
+    values = resample_keyframes(
+        [[0.0], [1.0], [2.0]], [0.1, 0.2], frequency=10
+    )
+    assert values.shape == (3, 1)
+    np.testing.assert_array_equal(values[[0, -1], 0], [1.0, 2.0])
+
+
+@pytest.mark.parametrize("factory, plan", [
+    (Workcell, pick_and_place),
+    (PandaWorkcell, panda_pick_and_place),
+])
+def test_execute_chunk_matches_segmented_execution(factory, plan):
+    chunked = factory(seed=3)
+    segmented = factory(seed=3)
+    actions = plan(chunked)
+    chunked.execute_chunk(actions, return_state=False)
+    for action in plan(segmented):
+        if isinstance(segmented, PandaWorkcell):
+            segmented.execute(action, return_state=False)
+        else:
+            segmented.execute(action)
+    np.testing.assert_allclose(chunked.data.qpos, segmented.data.qpos, atol=1e-10)
+    assert chunked.metrics()["success"] == segmented.metrics()["success"]
+
+
+def test_control_frequency_changes_update_count_but_preserves_panda_success():
+    fast = PandaWorkcell(seed=0, control_hz=50)
+    fast.execute_chunk(panda_pick_and_place(fast), return_state=False)
+    assert fast.metrics()["success"]
+    assert fast.profile()["control_updates"] < 300
+    assert fast.profile()["physics_steps"] >= 2000
+
+
+def test_kinematic_playback_skips_physics_steps_and_supports_render_decimation():
+    env = PandaWorkcell(seed=0)
+    trajectory = np.vstack((env.command, np.asarray(env.command) + 0.01))
+    seen = []
+    env.playback_qpos(
+        trajectory,
+        dt=0.01,
+        render_every=2,
+        render_callback=lambda _env, index: seen.append(index),
+    )
+    assert seen == [0]
+    assert env.profile()["physics_steps"] == 0
+    assert env.profile()["kinematic_samples"] == 2
+    assert env.data.time == pytest.approx(0.02)
+
+
+def test_numeric_action_chunks_have_dynamic_and_kinematic_paths():
+    panda = PandaWorkcell(seed=0)
+    start = np.asarray(panda.command)
+    targets = np.vstack((start, start + np.array([0.01, 0, 0, 0, 0, 0, 0, 0])))
+    panda.execute_joint_chunk(targets, physics=False, dt=0.01)
+    assert panda.profile()["physics_steps"] == 0
+    assert panda.profile()["kinematic_samples"] == 2
+
+    workcell = Workcell(seed=0)
+    points = np.vstack((workcell.command, np.asarray(workcell.command)))
+    workcell.execute_task_chunk(points, physics=True)
+    assert workcell.profile()["control_updates"] == 2
+    assert workcell.profile()["physics_steps"] == 10
+

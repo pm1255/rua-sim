@@ -24,6 +24,7 @@ from .isaac_sim_accel import (
 from .scheduler import ContinuousRolloutScheduler
 from .scene import SceneConfig
 from .trace import TraceCollector
+from .trajectory import quintic_blend, resample_keyframes, validate_trajectory
 
 __all__ = [
     "GOAL",
@@ -58,4 +59,7 @@ __all__ = [
     "enable_gpu_dynamics",
     "ContinuousRolloutScheduler",
     "TraceCollector",
+    "quintic_blend",
+    "resample_keyframes",
+    "validate_trajectory",
 ]
