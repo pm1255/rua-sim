@@ -14,6 +14,71 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 
+_ROBOSUITE_MUJOCO_PATCHED = False
+
+
+def _patch_robosuite_mujoco_compat():
+    """Make robosuite 1.4's address helpers work with MuJoCo 3.17 arrays.
+
+    The legacy wrapper compares a NumPy scalar from ``jnt_type`` with the
+    newer MuJoCo enum using tuple membership. That comparison returns false
+    even for a hinge joint. Casting the one-element values to Python ints
+    preserves the old API and keeps the patch local to LIBERO construction.
+    """
+    global _ROBOSUITE_MUJOCO_PATCHED
+    if _ROBOSUITE_MUJOCO_PATCHED:
+        return
+    try:
+        import mujoco
+        from robosuite.utils.binding_utils import MjModel
+    except ImportError:
+        return
+
+    def as_int(value):
+        try:
+            return int(value)
+        except TypeError:
+            return int(value[0])
+
+    def get_joint_qpos_addr(self, name):
+        joint_id = as_int(self.joint_name2id(name))
+        joint_type = as_int(self.jnt_type[joint_id])
+        joint_addr = as_int(self.jnt_qposadr[joint_id])
+        if joint_type == int(mujoco.mjtJoint.mjJNT_FREE):
+            ndim = 7
+        elif joint_type == int(mujoco.mjtJoint.mjJNT_BALL):
+            ndim = 4
+        else:
+            if joint_type not in (
+                int(mujoco.mjtJoint.mjJNT_HINGE),
+                int(mujoco.mjtJoint.mjJNT_SLIDE),
+            ):
+                raise AssertionError(f"unsupported MuJoCo joint type {joint_type}")
+            ndim = 1
+        return joint_addr if ndim == 1 else (joint_addr, joint_addr + ndim)
+
+    def get_joint_qvel_addr(self, name):
+        joint_id = as_int(self.joint_name2id(name))
+        joint_type = as_int(self.jnt_type[joint_id])
+        joint_addr = as_int(self.jnt_dofadr[joint_id])
+        if joint_type == int(mujoco.mjtJoint.mjJNT_FREE):
+            ndim = 6
+        elif joint_type == int(mujoco.mjtJoint.mjJNT_BALL):
+            ndim = 3
+        else:
+            if joint_type not in (
+                int(mujoco.mjtJoint.mjJNT_HINGE),
+                int(mujoco.mjtJoint.mjJNT_SLIDE),
+            ):
+                raise AssertionError(f"unsupported MuJoCo joint type {joint_type}")
+            ndim = 1
+        return joint_addr if ndim == 1 else (joint_addr, joint_addr + ndim)
+
+    MjModel.get_joint_qpos_addr = get_joint_qpos_addr
+    MjModel.get_joint_qvel_addr = get_joint_qvel_addr
+    _ROBOSUITE_MUJOCO_PATCHED = True
+
+
 class OptionalDependencyError(RuntimeError):
     """Raised when an optional LIBERO or policy dependency is unavailable."""
 
@@ -92,6 +157,7 @@ def make_libero_env(
             "LIBERO is not installed. Install the LIBERO environment in the "
             "evaluation container or pass a project-specific --env-factory."
         ) from exc
+    _patch_robosuite_mujoco_compat()
     suites = benchmark.get_benchmark_dict()
     if suite not in suites:
         raise KeyError(f"Unknown LIBERO suite {suite!r}. Available: {sorted(suites)}")
