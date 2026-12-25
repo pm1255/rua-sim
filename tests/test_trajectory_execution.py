@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from rua_sim import (
+    PandaRolloutPool,
     PandaWorkcell,
     Workcell,
     panda_pick_and_place,
@@ -81,4 +82,13 @@ def test_numeric_action_chunks_have_dynamic_and_kinematic_paths():
     workcell.execute_task_chunk(points, physics=True)
     assert workcell.profile()["control_updates"] == 2
     assert workcell.profile()["physics_steps"] == 10
+
+
+def test_parallel_pool_accepts_numeric_joint_chunks():
+    env = PandaWorkcell(seed=0)
+    targets = np.tile(np.asarray(env.command), (3, 1))
+    with PandaRolloutPool(workers=2) as pool:
+        result = pool.submit_joint_chunk(0, targets, physics=False).result()
+    assert result["profile"]["physics_steps"] == 0
+    assert result["profile"]["kinematic_samples"] == 3
 

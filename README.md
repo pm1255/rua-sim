@@ -158,6 +158,16 @@ with ContinuousRolloutScheduler(workers=4) as queue:
     print(queue.stats())
 ```
 
+已经有预插值 action chunk 时，可以直接送入并行池。每个 worker 仍然拥有
+独立的 `MjData`，`physics=False` 会使用运动学回放路径。
+
+```python
+with PandaRolloutPool(workers=4) as pool:
+    futures = [pool.submit_joint_chunk(seed, joint_chunk, physics=True)
+               for seed in range(16)]
+    results = [future.result() for future in futures]
+```
+
 `ActiveSet` 当前只做保守查询，不直接修改共享模型的碰撞过滤或休眠标志。这样可以先验证“局部物体集合”与完整 MuJoCo 接触结果的一致性，再根据 GPU 基准增加选择性渲染和碰撞对过滤。`bench-gpu` 已提供 MuJoCo Warp 的 CUDA Graph 批量参考路径，在线视觉闭环和多卡调度仍需继续接入。
 
 本机 v0.3 快速基准见 [v3-benchmark.json](results/v3-benchmark.json)。本次 4 个 Panda 质量试验全部成功，4 分支复制和连续队列均通过。该文件记录的是 Apple Silicon CPU 参考结果，不能替代 4×4090 的吞吐、显存和多卡通信测试。

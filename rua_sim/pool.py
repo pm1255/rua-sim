@@ -6,6 +6,8 @@ import math
 import os
 from threading import Lock, local
 
+import numpy as np
+
 from .env import Workcell, pick_and_place
 from .panda_env import PandaWorkcell, panda_pick_and_place
 from .panda_scene import PandaConfig
@@ -139,6 +141,22 @@ class RolloutPool:
             actions = tuple(dict(a) for a in actions)
         return self._pool.submit(self._run, seed, actions)
 
+    def _run_task_chunk(self, seed, targets, physics):
+        if not hasattr(self._local, "env"):
+            self._local.env = Workcell(self.config, cache_dir=self.cache_dir)
+        env = self._local.env
+        env.reset(seed)
+        env.execute_task_chunk(targets, physics=physics, return_states=False)
+        return {"seed": seed, **env.state(), **env.metrics(), "profile": env.profile()}
+
+    def submit_task_chunk(self, seed, targets, *, physics=True):
+        """Submit one pre-interpolated SCARA chunk to the continuous pool."""
+
+        values = np.array(targets, dtype=float, copy=True)
+        if values.ndim != 2 or values.shape[1] != 4 or not np.isfinite(values).all():
+            raise ValueError("targets must be a finite [time, 4] array")
+        return self._pool.submit(self._run_task_chunk, seed, values, bool(physics))
+
     def close(self):
         self._pool.shutdown(wait=True)
 
@@ -207,6 +225,22 @@ class PandaRolloutPool:
         if actions is not None:
             actions = tuple(dict(action) for action in actions)
         return self._pool.submit(self._run, seed, actions)
+
+    def _run_joint_chunk(self, seed, targets, physics):
+        if not hasattr(self._local, "env"):
+            self._local.env = PandaWorkcell(self.config, cache_dir=self.cache_dir)
+        env = self._local.env
+        env.reset(seed)
+        env.execute_joint_chunk(targets, physics=physics, return_states=False)
+        return {"seed": seed, **env.state(), **env.metrics(), "profile": env.profile()}
+
+    def submit_joint_chunk(self, seed, targets, *, physics=True):
+        """Submit one pre-interpolated Panda chunk to the continuous pool."""
+
+        values = np.array(targets, dtype=float, copy=True)
+        if values.ndim != 2 or values.shape[1] not in (7, 8) or not np.isfinite(values).all():
+            raise ValueError("targets must be a finite [time, 7] or [time, 8] array")
+        return self._pool.submit(self._run_joint_chunk, seed, values, bool(physics))
 
     def close(self):
         self._pool.shutdown(wait=True)
