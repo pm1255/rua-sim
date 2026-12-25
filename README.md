@@ -242,6 +242,16 @@ GPU 物理管线。策略需要图像时再调用 `step(render=True)`，其余�
 `render=False`。这部分需要在实际 Isaac Sim 或 Isaac Lab 项目中接入具体的
 环境工厂后才能测量吞吐和成功率。
 
+GPU 物理对比协议见 [isaac_gpu_contract.json](benchmarks/isaac_gpu_contract.json)。
+两套结果都写成 `batches` JSON 后，可以运行：
+
+```bash
+.venv/bin/python benchmarks/gpu_backend_compare.py \
+  --rua results/experiment_gpu_4090.json \
+  --isaac results/experiment_isaac_gpu.json \
+  --output results/experiment_gpu_compare.json
+```
+
 ## 本机实测
 
 Apple Silicon、Python 3.12.13、MuJoCo 3.17.0、NumPy 2.2.6。默认场景 378 个几何体，16 个外围活动物体，单局 12 条工具指令、3.93 秒仿真时间。以下是本机结果，未包含模型推理、策略更新或外部通信。

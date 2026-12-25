@@ -1,0 +1,35 @@
+{
+  "name": "RUA-Sim versus Isaac Sim GPU physics contract",
+  "hardware": {
+    "gpu_count": 1,
+    "gpu_device": "same RTX 4090",
+    "cpu_quota": "same cgroup quota",
+    "container": "same image or equivalent Isaac Sim image with recorded versions"
+  },
+  "task": {
+    "asset": "same Panda geometry or a documented USD-equivalent",
+    "timestep_s": 0.002,
+    "world_counts": [1, 8, 32, 128, 512],
+    "physics_steps": 1000,
+    "warmup_steps": 20,
+    "render": false,
+    "policy_inference": false
+  },
+  "rua_sim": {
+    "backend": "MuJoCo Warp",
+    "timing": "steady-state CUDA graph replay"
+  },
+  "isaac_sim": {
+    "backend": "GPU PhysX",
+    "launch": "headless with viewport updates disabled",
+    "renderer": "MinimalRendering",
+    "timing": "physics-only step with no camera capture"
+  },
+  "metrics": [
+    "world_steps_per_s",
+    "wall_time_s",
+    "GPU memory peak",
+    "success rate on a matched contact task"
+  ],
+  "rule": "Do not compare one GPU world against a CPU batch or mix rendering settings."
+}
