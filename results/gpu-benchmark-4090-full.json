@@ -1,0 +1,90 @@
+{
+  "success": true,
+  "platform": "Linux-5.15.0-198-generic-x86_64-with-glibc2.35",
+  "python": "3.11.11",
+  "mujoco": "3.17.0",
+  "mujoco_warp": "3.17.0",
+  "warp_lang": "1.15.0",
+  "device": "cuda:0",
+  "cpu_affinity": [
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55
+  ],
+  "cpu_count": 128,
+  "cpu_available_threads": 12,
+  "model": {
+    "nq": 100,
+    "nv": 87,
+    "nu": 8,
+    "ngeom": 32,
+    "nbody": 25,
+    "distractors": 12,
+    "sleep": false,
+    "collision_mode": "full"
+  },
+  "validation": {
+    "steps": 100,
+    "max_abs_qpos": 4.0225563074924864e-08,
+    "max_abs_qvel": 2.375677614019356e-06,
+    "final_abs_qpos": 1.1920928966180355e-08,
+    "final_abs_qvel": 5.330284449450593e-07
+  },
+  "batches": [
+    {
+      "nworld": 1,
+      "steps": 1000,
+      "cpu_steps_per_s": 11621.751257771915,
+      "gpu_steps_per_s": 2299.45142894616,
+      "speedup": 0.19785756706919946,
+      "cpu_elapsed_s": 0.08604555181227624,
+      "gpu_elapsed_s": 0.4348863330669701
+    },
+    {
+      "nworld": 8,
+      "steps": 1000,
+      "cpu_steps_per_s": 11502.701808884973,
+      "gpu_steps_per_s": 17704.67971879987,
+      "speedup": 1.539175753049978,
+      "cpu_elapsed_s": 0.6954887758474797,
+      "gpu_elapsed_s": 0.45185793400742114
+    },
+    {
+      "nworld": 32,
+      "steps": 1000,
+      "cpu_steps_per_s": 11431.686114125267,
+      "gpu_steps_per_s": 64474.53450598468,
+      "speedup": 5.6399846761291315,
+      "cpu_elapsed_s": 2.7992371099535376,
+      "gpu_elapsed_s": 0.49631998501718044
+    },
+    {
+      "nworld": 128,
+      "steps": 1000,
+      "cpu_steps_per_s": 10984.074510496544,
+      "gpu_steps_per_s": 232787.73569884783,
+      "speedup": 21.19320435020651,
+      "cpu_elapsed_s": 11.653234860859811,
+      "gpu_elapsed_s": 0.5498571461066604
+    },
+    {
+      "nworld": 512,
+      "steps": 1000,
+      "cpu_steps_per_s": 10229.447049775748,
+      "gpu_steps_per_s": 742710.2070475289,
+      "speedup": 72.6051176992808,
+      "cpu_elapsed_s": 50.051581234904006,
+      "gpu_elapsed_s": 0.6893671248108149
+    }
+  ],
+  "timing": "steady-state CUDA graph replay, excluding first-run JIT compilation"
+}

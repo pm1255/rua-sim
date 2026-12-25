@@ -95,6 +95,8 @@ Panda 当前是自包含的 primitive 版本，重点是关节控制、接触和
 
 单环境 GPU 受 kernel launch 和同步成本影响会慢于 CPU。RUA 需要同时运行大量候选轨迹时，CUDA Graph 批量执行才有明显收益。GPU 计时不包含首次 kernel JIT 编译，500 步轨迹校验的最大绝对误差为 `qpos 4.0e-8`、`qvel 2.4e-6`，末步误差为 `qpos 2.6e-8`、`qvel 1.5e-6`。原始数据见 [单卡 4090 GPU 基准](results/gpu-benchmark-4090.json)。
 
+静态背景配置在相同 4090 上把模型从 `nq=100,nv=87` 降到 `nq=16,nv=15`。512 个 world 时，GPU 吞吐从完整背景的 `742,710 steps/s` 提升到 `1,175,446 steps/s`。这两个数字对应不同的物理模型，比较时应分别和各自的 CPU 基线配对。原始数据见 [完整背景 GPU 基准](results/gpu-benchmark-4090-full.json) 和 [静态背景 GPU 基准](results/gpu-benchmark-4090-background_static.json)。
+
 ## v0.3 批量执行层
 
 v0.3 把一次 RUA rollout 拆成四个可替换组件。它们都能在 CPU 上运行，接口为后续 GPU 后端保留了相同的状态边界。

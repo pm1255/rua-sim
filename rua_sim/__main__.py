@@ -57,6 +57,11 @@ def main():
     gpu.add_argument("--batches", type=int, nargs="+", default=[1, 8, 32, 128, 512])
     gpu.add_argument("--device", default="cuda:0")
     gpu.add_argument("--validation-steps", type=int, default=500)
+    gpu.add_argument(
+        "--collision-mode",
+        choices=("full", "background_filtered", "background_disabled", "background_static"),
+        default="full",
+    )
     cpu_batch = sub.add_parser(
         "bench-cpu-batch", help="Measure MuJoCo official CPU-parallel Batch"
     )

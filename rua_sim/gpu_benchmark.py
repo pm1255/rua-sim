@@ -21,11 +21,17 @@ import numpy as np
 from .panda_scene import PandaConfig, scene_xml
 
 
-def _warp_xml(distractors: int) -> str:
+def _warp_xml(distractors: int, collision_mode: str = "full") -> str:
     """Return a Panda MJCF accepted by MuJoCo Warp 3.17."""
 
     return (
-        scene_xml(PandaConfig(distractors=distractors, sleep=False))
+        scene_xml(
+            PandaConfig(
+                distractors=distractors,
+                sleep=False,
+                collision_mode=collision_mode,
+            )
+        )
         .replace('<flag sleep="disable"/>', "")
         .replace(' sleep="never"', "")
     )
@@ -51,6 +57,7 @@ def benchmark(
     batches: tuple[int, ...] = (1, 8, 32, 128, 512),
     device: str = "cuda:0",
     validation_steps: int = 500,
+    collision_mode: str = "full",
 ):
     """Compare serial MuJoCo CPU worlds with CUDA-graph MuJoCo Warp worlds."""
 
@@ -74,7 +81,7 @@ def benchmark(
     if not wp.is_cuda_available():
         return {"success": False, "reason": "Warp cannot access a CUDA device"}
 
-    xml = _warp_xml(distractors)
+    xml = _warp_xml(distractors, collision_mode=collision_mode)
     model = mj.MjModel.from_xml_string(xml)
     controls = np.linspace(-0.05, 0.05, model.nu, dtype=np.float32)
 
@@ -172,6 +179,7 @@ def benchmark(
             "nbody": model.nbody,
             "distractors": int(distractors),
             "sleep": False,
+            "collision_mode": collision_mode,
         },
         "validation": validation,
         "batches": rows,
