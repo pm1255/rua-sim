@@ -30,7 +30,7 @@ def _patch_robosuite_mujoco_compat():
         return
     try:
         import mujoco
-        from robosuite.utils.binding_utils import MjModel
+        from robosuite.utils.binding_utils import MjData, MjModel
     except ImportError:
         return
 
@@ -76,6 +76,19 @@ def _patch_robosuite_mujoco_compat():
 
     MjModel.get_joint_qpos_addr = get_joint_qpos_addr
     MjModel.get_joint_qvel_addr = get_joint_qvel_addr
+    if not hasattr(MjData, "qM"):
+        # robosuite 1.4 passes ``data.qM`` to the old three-argument
+        # ``mj_fullM(model, dst, qM)`` API. MuJoCo 3.17 stores the matrix on
+        # the data object and exposes ``mj_fullM(model, data, dst)``.
+        MjData.qM = property(lambda self: self._data)
+        original_full_m = mujoco.mj_fullM
+
+        def compatible_full_m(model, second, third):
+            if hasattr(third, "qpos") and hasattr(third, "qvel"):
+                return original_full_m(model, third, second)
+            return original_full_m(model, second, third)
+
+        mujoco.mj_fullM = compatible_full_m
     _ROBOSUITE_MUJOCO_PATCHED = True
 
 
