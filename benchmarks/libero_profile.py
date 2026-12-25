@@ -75,6 +75,19 @@ def _task_ids(suite: str, requested: list[str]):
     return list(range(int(task_suite.n_tasks)))
 
 
+def _task_metadata(suite: str, task_id: int):
+    """Return stable task labels for human-readable per-task reports."""
+    try:
+        from libero.libero import benchmark
+
+        task = benchmark.get_benchmark_dict()[suite]().get_task(task_id)
+        return str(getattr(task, "name", task_id)), str(
+            getattr(task, "language", "")
+        )
+    except Exception:
+        return str(task_id), ""
+
+
 def _percentile(values, percentile):
     ordered = sorted(float(value) for value in values)
     if not ordered:
@@ -254,6 +267,7 @@ def evaluate_task(
     camera_width,
 ):
     task_started = perf_counter()
+    task_name, task_language = _task_metadata(suite, task_id)
     env_construct_started = perf_counter()
     env = LiberoEnvAdapter(
         env_factory(
@@ -379,6 +393,8 @@ def evaluate_task(
         )
     return {
         "task_id": task_id,
+        "task_name": task_name,
+        "task_language": task_language,
         "episodes": episodes,
         "successes": sum(int(row["success"]) for row in episodes_rows),
         "success_rate": sum(int(row["success"]) for row in episodes_rows) / episodes,
