@@ -326,19 +326,7 @@ def evaluate_task(
                 timers, ("pos_collision", "col_broadphase", "col_narrowphase")
             )
             constraint_s = _timer_group(timers, ("constraint", "pos_project"))
-            forward_s = _timer_group(
-                timers,
-                (
-                    "forward",
-                    "position",
-                    "velocity",
-                    "actuation",
-                    "advance",
-                    "pos_kinematics",
-                    "pos_inertia",
-                    "pos_make",
-                ),
-            )
+            forward_s = float(timers.get("forward", 0.0))
             nonphysics_s = max(
                 0.0,
                 env_step_s
@@ -363,6 +351,7 @@ def evaluate_task(
                     "constraint_time_s": constraint_s,
                     "forward_time_s": forward_s,
                     "mujoco_step_timer_s": float(timers.get("step", 0.0)),
+                    "mujoco_forward_timer_s": float(timers.get("forward", 0.0)),
                     "metrics_time_s": metrics_s,
                     **instrumented,
                 }
@@ -393,13 +382,15 @@ def evaluate_task(
         "constraint_time_s",
         "forward_time_s",
     }
-    step_timer_median = _summary(episodes_rows, "mujoco_step_timer_s")["median_s"]
+    forward_timer_median = _summary(episodes_rows, "mujoco_forward_timer_s")[
+        "median_s"
+    ]
     for key in stage_keys[1:]:
         if key in nested_timer_keys:
             stage_summary[key]["nested_in_physics"] = True
-            stage_summary[key]["share_of_mujoco_step_timer"] = (
-                stage_summary[key]["median_s"] / step_timer_median
-                if step_timer_median
+            stage_summary[key]["share_of_mujoco_forward_timer"] = (
+                stage_summary[key]["median_s"] / forward_timer_median
+                if forward_timer_median
                 else 0.0
             )
         else:
