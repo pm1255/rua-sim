@@ -24,15 +24,36 @@ class PandaConfig:
     distractors: int = 12
     sleep: bool = True
     detailed: bool = False
+    solver: str = "Newton"
+    tolerance: float = 1e-9
+    iterations: int | None = None
+    collision_mode: str = "full"
 
     def __post_init__(self):
         if type(self.distractors) is not int or not 0 <= self.distractors <= 32:
             raise ValueError("distractors must be an integer in [0, 32]")
+        if self.solver not in {"Newton", "PGS", "CG"}:
+            raise ValueError("solver must be Newton, PGS or CG")
+        if not isinstance(self.tolerance, (int, float)) or self.tolerance <= 0:
+            raise ValueError("tolerance must be positive")
+        if self.iterations is not None and (
+            type(self.iterations) is not int or self.iterations < 1
+        ):
+            raise ValueError("iterations must be a positive integer or None")
+        if self.collision_mode not in {
+            "full",
+            "background_filtered",
+            "background_disabled",
+            "background_static",
+        }:
+            raise ValueError(
+                "collision_mode must be full, background_filtered, background_disabled or background_static"
+            )
 
 
 TEMPLATE = r"""<mujoco model="RUA-Sim Panda">
   <compiler angle="radian" autolimits="true"/>
-  <option timestep=".002" integrator="implicitfast" solver="Newton" cone="elliptic" tolerance="1e-9">
+  <option timestep=".002" integrator="implicitfast" solver="__SOLVER__" cone="elliptic" tolerance="__TOLERANCE__" __ITERATIONS__>
     <flag sleep="__SLEEP__"/>
   </option>
   <statistic center=".35 0 .25" extent="1.1"/>
@@ -47,7 +68,7 @@ TEMPLATE = r"""<mujoco model="RUA-Sim Panda">
   </asset>
   <default>
     <joint damping="1" armature=".08" axis="0 0 1"/>
-    <geom friction=".8 .004 .0002" solref=".006 1" solimp=".95 .99 .001"/>
+    <geom friction=".8 .004 .0002" solref=".006 1" solimp=".95 .99 .001" contype="1" conaffinity="3"/>
     <default class="visual"><geom contype="0" conaffinity="0" group="2" mass="0"/></default>
     <default class="finger"><joint type="slide" axis="0 1 0" range="0 .04" damping=".4" armature=".006"/></default>
   </default>
@@ -136,8 +157,14 @@ def scene_xml(config: PandaConfig) -> str:
         side = -1 if i % 2 == 0 else 1
         x = 0.16 + 0.09 * (i // 2 % 3)
         y = -0.30 + 0.075 * (i // 6)
+        collision = {
+            "background_filtered": ' contype="2" conaffinity="1"',
+            "background_disabled": ' contype="0" conaffinity="0"',
+            "background_static": ' contype="0" conaffinity="0"',
+        }.get(config.collision_mode, "")
+        freejoint = "" if config.collision_mode == "background_static" else "<freejoint/>"
         pieces.append(
-            f'<body name="piece{i}" pos="{side * x} {y} .015"><freejoint/><geom type="box" size=".014 .014 .015" mass=".03" material="tray"/></body>'
+            f'<body name="piece{i}" pos="{side * x} {y} .015">{freejoint}<geom type="box" size=".014 .014 .015" mass=".03" material="tray"{collision}/></body>'
         )
     robot = [
         "link0",
@@ -156,8 +183,12 @@ def scene_xml(config: PandaConfig) -> str:
     for i, first in enumerate(robot):
         for second in robot[i + 1 :]:
             excludes.append(f'<exclude body1="{first}" body2="{second}"/>')
+    iterations = "" if config.iterations is None else f'iterations="{config.iterations}"'
     return (
         TEMPLATE.replace("__SLEEP__", "enable" if config.sleep else "disable")
+        .replace("__SOLVER__", config.solver)
+        .replace("__TOLERANCE__", f"{config.tolerance:g}")
+        .replace("__ITERATIONS__", iterations)
         .replace("__DISTRACTORS__", "".join(pieces))
         .replace("__EXCLUDES__", "".join(excludes))
     )

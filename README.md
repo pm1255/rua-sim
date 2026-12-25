@@ -129,6 +129,28 @@ with ContinuousRolloutScheduler(workers=4) as queue:
 
 本机 v0.3 快速基准见 [v3-benchmark.json](results/v3-benchmark.json)。本次 4 个 Panda 质量试验全部成功，4 分支复制和连续队列均通过。该文件记录的是 Apple Silicon CPU 参考结果，不能替代 4×4090 的吞吐、显存和多卡通信测试。
 
+### 物理阶段优化验证
+
+`PandaConfig(collision_mode="background_static")` 适用于背景物体只需要
+显示、不参与动力学的任务。该模式移除背景物体的 freejoint，并关闭它们的
+碰撞，保留同样的视觉位置。它不会作为所有 LIBERO 任务的默认设置，任务中
+可能被机械臂推动的物体必须保留动态自由度和碰撞。
+
+在单张 RTX 4090、12 个可见 CPU 线程、12 个背景物体的标准 Panda episode 中，
+15 次测试全部成功。机器人关节轨迹的最大绝对差为 `8.7e-14`，目标距离差为
+`1.6e-12`。
+
+| 配置 | episode 中位数 | 物理中位数 | episodes/s |
+|---|---:|---:|---:|
+| Newton，完整背景动力学 | 77.42 ms | 69.00 ms | 12.92 |
+| Newton，静态背景 | **57.34 ms** | **50.27 ms** | **17.44** |
+| Newton，静态背景 + 分层 RGB | **63.76 ms** | **50.76 ms** | **15.68** |
+
+静态背景把模型从 `nq=100,nv=87` 降到 `nq=16,nv=15`。这组结果只代表
+背景确实不参与任务物理的场景。完整的分阶段数据见
+`results/episode-profile-4090-static.json` 和
+`results/episode-profile-4090-static-layered.json`。
+
 ### 服务器 CPU 基准
 
 容器内使用 Linux x86_64、Python 3.11.11、MuJoCo 3.17.0 重新测量。8 个 Panda 质量试验全部成功。

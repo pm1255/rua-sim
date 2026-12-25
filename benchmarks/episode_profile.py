@@ -141,12 +141,29 @@ def profile_once(env, seed: int, observe: bool, mode: str):
     }
 
 
-def profile(repeats=15, distractors=12, observe=False, mode="layered"):
+def profile(
+    repeats=15,
+    distractors=12,
+    observe=False,
+    mode="layered",
+    solver="Newton",
+    tolerance=1e-9,
+    iterations=None,
+    collision_mode="full",
+):
     if repeats < 1:
         raise ValueError("repeats must be positive")
     # Construct once so model compilation and first MjData allocation are not
     # mixed into the steady-state episode measurement.
-    env = PandaWorkcell(PandaConfig(distractors=distractors))
+    env = PandaWorkcell(
+        PandaConfig(
+            distractors=distractors,
+            solver=solver,
+            tolerance=tolerance,
+            iterations=iterations,
+            collision_mode=collision_mode,
+        )
+    )
     samples = [profile_once(env, seed=i, observe=observe, mode=mode) for i in range(repeats)]
     env.close()
     walls = np.asarray([sample["wall_ms"] for sample in samples], dtype=float)
@@ -161,6 +178,10 @@ def profile(repeats=15, distractors=12, observe=False, mode="layered"):
     return {
         "repeats": repeats,
         "distractors": distractors,
+        "solver": solver,
+        "tolerance": tolerance,
+        "iterations": iterations,
+        "collision_mode": collision_mode,
         "observe": observe,
         "render_mode": mode if observe else None,
         "wall_ms": {
@@ -179,9 +200,31 @@ def main(argv=None):
     parser.add_argument("--distractors", type=int, default=12)
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--mode", choices=("flat", "layered", "full"), default="layered")
+    parser.add_argument("--solver", choices=("Newton", "PGS", "CG"), default="Newton")
+    parser.add_argument("--tolerance", type=float, default=1e-9)
+    parser.add_argument("--iterations", type=int)
+    parser.add_argument(
+        "--collision-mode",
+        choices=(
+            "full",
+            "background_filtered",
+            "background_disabled",
+            "background_static",
+        ),
+        default="full",
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
-    result = profile(args.repeats, args.distractors, args.observe, args.mode)
+    result = profile(
+        args.repeats,
+        args.distractors,
+        args.observe,
+        args.mode,
+        args.solver,
+        args.tolerance,
+        args.iterations,
+        args.collision_mode,
+    )
     text = json.dumps(result, indent=2, allow_nan=False)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
