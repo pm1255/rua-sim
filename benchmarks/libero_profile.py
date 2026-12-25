@@ -120,6 +120,8 @@ class _Instrumentation:
         self.physics_substeps = 0
         self.render_s = 0.0
         self.render_calls = 0
+        self.controller_s = 0.0
+        self.controller_calls = 0
         self.sim_step_s = 0.0
         self.sim_step_calls = 0
         self._patched = []
@@ -199,12 +201,49 @@ class _Instrumentation:
 
             self._patch(type(sim), "render", timed_class_render)
 
+        # robosuite's OSC controller runs once per MuJoCo substep. Measure it
+        # separately because it otherwise appears inside the broad
+        # ``env_nonphysics_nonrender`` bucket.
+        raw = self.adapted_env.env
+        current = raw
+        seen = set()
+        robots = None
+        for _ in range(4):
+            if current is None or id(current) in seen:
+                break
+            seen.add(id(current))
+            robots = getattr(current, "robots", None)
+            if robots is not None:
+                break
+            current = getattr(current, "env", None)
+        patched_controller_types = set()
+        for robot in robots or ():
+            controller = getattr(robot, "controller", None)
+            if controller is None or type(controller) in patched_controller_types:
+                continue
+            original_controller = getattr(type(controller), "run_controller", None)
+            if not callable(original_controller):
+                continue
+
+            def timed_controller(owner, *args, _original=original_controller, **kwargs):
+                started = perf_counter()
+                try:
+                    return _original(owner, *args, **kwargs)
+                finally:
+                    self.controller_s += perf_counter() - started
+                    self.controller_calls += 1
+
+            if self._patch(type(controller), "run_controller", timed_controller):
+                patched_controller_types.add(type(controller))
+
     def reset_counters(self):
         self.physics_s = 0.0
         self.physics_calls = 0
         self.physics_substeps = 0
         self.render_s = 0.0
         self.render_calls = 0
+        self.controller_s = 0.0
+        self.controller_calls = 0
         self.sim_step_s = 0.0
         self.sim_step_calls = 0
         sim = self._sim_from(self.adapted_env.env)
@@ -228,6 +267,8 @@ class _Instrumentation:
             "sim_step_calls": int(self.sim_step_calls),
             "render_time_s": float(self.render_s),
             "render_calls": int(self.render_calls),
+            "controller_time_s": float(self.controller_s),
+            "controller_calls": int(self.controller_calls),
         }
         sim = self._sim_from(self.adapted_env.env)
         data = getattr(sim, "data", None) if sim is not None else None
@@ -347,6 +388,11 @@ def evaluate_task(
                     "physics_time_s": instrumented["physics_time_s"],
                     "render_time_s": instrumented["render_time_s"],
                     "env_nonphysics_nonrender_s": nonphysics_s,
+                    "controller_time_s": instrumented["controller_time_s"],
+                    "env_nonphysics_nonrender_noncontroller_s": max(
+                        0.0,
+                        nonphysics_s - instrumented["controller_time_s"],
+                    ),
                     "collision_time_s": collision_s,
                     "constraint_time_s": constraint_s,
                     "forward_time_s": forward_s,
@@ -370,6 +416,8 @@ def evaluate_task(
         "physics_time_s",
         "render_time_s",
         "env_nonphysics_nonrender_s",
+        "controller_time_s",
+        "env_nonphysics_nonrender_noncontroller_s",
         "collision_time_s",
         "constraint_time_s",
         "forward_time_s",
