@@ -170,7 +170,18 @@ class _Instrumentation:
                     self.sim_step_s += perf_counter() - started
                     self.sim_step_calls += 1
 
-            self._patch(sim, "step", timed_sim_step)
+            if not self._patch(sim, "step", timed_sim_step):
+                class_original_step = getattr(type(sim), "step")
+
+                def timed_class_step(owner, *args, **kwargs):
+                    started = perf_counter()
+                    try:
+                        return class_original_step(owner, *args, **kwargs)
+                    finally:
+                        self.sim_step_s += perf_counter() - started
+                        self.sim_step_calls += 1
+
+                self._patch(type(sim), "step", timed_class_step)
         if sim is not None and callable(getattr(sim, "render", None)):
             original_render = sim.render
 
@@ -182,7 +193,20 @@ class _Instrumentation:
                     self.render_s += perf_counter() - started
                     self.render_calls += 1
 
-            self._patch(sim, "render", timed_render)
+            if not self._patch(sim, "render", timed_render):
+                # robosuite's MjSim often uses slots, so its bound instance
+                # method cannot be replaced. Patch the class for this run.
+                class_original_render = getattr(type(sim), "render")
+
+                def timed_class_render(owner, *args, **kwargs):
+                    started = perf_counter()
+                    try:
+                        return class_original_render(owner, *args, **kwargs)
+                    finally:
+                        self.render_s += perf_counter() - started
+                        self.render_calls += 1
+
+                self._patch(type(sim), "render", timed_class_render)
 
     def reset_counters(self):
         self.physics_s = 0.0
