@@ -100,6 +100,8 @@ def run_task(
     _reset_peak_vram(device)
     successes = 0
     total_steps = 0
+    total_chunks = 0
+    chunk_lengths = []
     policy_time = 0.0
     step_time = 0.0
     episode_times = []
@@ -111,13 +113,15 @@ def run_task(
             for _ in range(max_steps):
                 _sync_device(device)
                 infer_started = perf_counter()
-                action = policy.act(observation)
+                actions = policy.act_chunk(observation)
                 _sync_device(device)
                 policy_time += perf_counter() - infer_started
                 step_started = perf_counter()
-                observation, _, done, _ = env.step(action)
+                observation, _, done, _, executed = env.step_chunk(actions)
                 step_time += perf_counter() - step_started
-                total_steps += 1
+                total_chunks += 1
+                chunk_lengths.append(executed)
+                total_steps += executed
                 if done:
                     break
             episode_times.append(perf_counter() - started)
@@ -131,6 +135,10 @@ def run_task(
         "successes": successes,
         "success_rate": successes / episodes,
         "steps": total_steps,
+        "chunks": total_chunks,
+        "mean_chunk_length": sum(chunk_lengths) / len(chunk_lengths)
+        if chunk_lengths
+        else 0.0,
         "episode_time_s_median": sorted(episode_times)[len(episode_times) // 2],
         "policy_time_s": policy_time,
         "env_step_time_s": step_time,
@@ -153,6 +161,7 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--camera-height", type=int, default=256)
     parser.add_argument("--camera-width", type=int, default=256)
+    parser.add_argument("--camera-sampling-rate", type=float)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     env_factory = load_callable(args.env_factory) if args.env_factory else make_libero_env
@@ -174,6 +183,7 @@ def main(argv=None):
                 env_kwargs={
                     "camera_height": args.camera_height,
                     "camera_width": args.camera_width,
+                    "camera_sampling_rate": args.camera_sampling_rate,
                 },
             )
         )

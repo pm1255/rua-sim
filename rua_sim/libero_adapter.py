@@ -142,6 +142,7 @@ def make_libero_env(
     seed: int | None = None,
     camera_height: int = 256,
     camera_width: int = 256,
+    camera_sampling_rate: float | None = None,
     render_mode: str | None = None,
     env_factory: Callable[..., Any] | None = None,
     **kwargs,
@@ -198,6 +199,17 @@ def make_libero_env(
         options["render_mode"] = render_mode
     options.update(kwargs)
     env = OffScreenRenderEnv(**options)
+    if camera_sampling_rate is not None:
+        if camera_sampling_rate <= 0:
+            raise ValueError("camera_sampling_rate must be positive")
+        # LIBERO's camera observables are sampled once per high-level control
+        # step by default.  A lower rate keeps the last frame while MuJoCo and
+        # the controller continue to advance, which is the safe render
+        # decimation mode used by RUA-LIBERO experiments.
+        sampling_timestep = 1.0 / float(camera_sampling_rate)
+        for name, observable in getattr(env.env, "_observables", {}).items():
+            if name.endswith("_image"):
+                observable._sampling_timestep = sampling_timestep
     if seed is not None:
         try:
             env.seed(seed)
@@ -260,6 +272,23 @@ class LiberoEnvAdapter:
         self._last_info = dict(info) if isinstance(info, Mapping) else {}
         self._last_success = self._extract_success(self._last_info)
         return observation, float(reward), bool(done), self._last_info
+
+    def step_chunk(self, actions):
+        """Apply a finite action chunk and stop as soon as the episode ends.
+
+        The return value mirrors :meth:`step`, with an additional executed
+        action count.  Keeping the loop here gives benchmark runners a single
+        place to measure chunk dispatch overhead while preserving the original
+        LIBERO step contract.
+        """
+        last = (self._observation, self._last_reward, False, self._last_info)
+        executed = 0
+        for action in actions:
+            last = self.step(action)
+            executed += 1
+            if last[2]:
+                break
+        return (*last, executed)
 
     def observe(self):
         for name in ("get_observation", "observe"):
@@ -330,6 +359,25 @@ class Pi05PolicyAdapter:
             return self._unwrap_action(self.policy(observation))
         raise TypeError("pi05 policy must expose predict, act, infer, or __call__")
 
+    def act_chunk(self, observation):
+        """Return a policy-provided action chunk when one is available.
+
+        Policies that only expose the standard single-action API remain
+        supported and produce a one-action chunk.  This avoids silently
+        calling a large vision-language policy multiple times when it already
+        returned a complete chunk.
+        """
+        for name in (
+            "predict_chunk",
+            "act_chunk",
+            "infer_chunk",
+            "select_action_chunk",
+        ):
+            method = getattr(self.policy, name, None)
+            if callable(method):
+                return self._normalize_chunk(self._unwrap_action(method(observation)))
+        return self._normalize_chunk(self.act(observation))
+
     @staticmethod
     def _unwrap_action(output):
         if isinstance(output, Mapping):
@@ -339,6 +387,31 @@ class Pi05PolicyAdapter:
         if isinstance(output, tuple) and output:
             return output[0]
         return output
+
+    @staticmethod
+    def _normalize_chunk(output):
+        """Convert common tensor/array outputs to an iterable action chunk."""
+        try:
+            import torch
+        except ImportError:
+            torch = None
+        if torch is not None and isinstance(output, torch.Tensor):
+            output = output.detach().cpu().numpy()
+        elif hasattr(output, "detach") and hasattr(output, "cpu"):
+            output = output.detach().cpu().numpy()
+        try:
+            import numpy as np
+
+            array = np.asarray(output)
+        except Exception:
+            return [output]
+        if array.ndim == 0:
+            return [array.item()]
+        if array.ndim == 1:
+            return [array]
+        if array.ndim == 3 and array.shape[0] == 1:
+            array = array[0]
+        return [item for item in array]
 
     def close(self):
         close = getattr(self.policy, "close", None)

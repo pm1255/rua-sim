@@ -324,6 +324,7 @@ def evaluate_task(
     seed,
     camera_height,
     camera_width,
+    camera_sampling_rate=None,
 ):
     task_started = perf_counter()
     task_name, task_language = _task_metadata(suite, task_id)
@@ -335,6 +336,7 @@ def evaluate_task(
             seed=seed,
             camera_height=camera_height,
             camera_width=camera_width,
+            camera_sampling_rate=camera_sampling_rate,
         ),
         task_id=task_id,
     )
@@ -361,17 +363,21 @@ def evaluate_task(
             env_step_s = 0.0
             metrics_s = 0.0
             total_steps = 0
+            total_chunks = 0
+            chunk_lengths = []
             rollout_started = perf_counter()
             for _ in range(max_steps):
                 _sync_device(device)
                 infer_started = perf_counter()
-                action = policy.act(observation)
+                actions = policy.act_chunk(observation)
                 _sync_device(device)
                 policy_s += perf_counter() - infer_started
                 step_started = perf_counter()
-                observation, _, done, _ = env.step(action)
+                observation, _, done, _, executed = env.step_chunk(actions)
                 env_step_s += perf_counter() - step_started
-                total_steps += 1
+                total_chunks += 1
+                chunk_lengths.append(executed)
+                total_steps += executed
                 if done:
                     break
             metrics_started = perf_counter()
@@ -398,6 +404,10 @@ def evaluate_task(
                     "seed": episode_seed,
                     "success": bool(metrics["success"]),
                     "steps": total_steps,
+                    "chunks": total_chunks,
+                    "mean_chunk_length": sum(chunk_lengths) / len(chunk_lengths)
+                    if chunk_lengths
+                    else 0.0,
                     "episode_time_s": episode_s,
                     "rollout_time_s": rollout_s,
                     "reset_time_s": reset_s,
@@ -506,6 +516,7 @@ def evaluate(
     seed=0,
     camera_height=256,
     camera_width=256,
+    camera_sampling_rate=None,
 ):
     if policy_factory is None:
         raise ValueError("policy_factory is required")
@@ -527,6 +538,7 @@ def evaluate(
                 seed=seed + task_id * 10000,
                 camera_height=camera_height,
                 camera_width=camera_width,
+                camera_sampling_rate=camera_sampling_rate,
             )
         )
     return {
@@ -557,6 +569,7 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--camera-height", type=int, default=256)
     parser.add_argument("--camera-width", type=int, default=256)
+    parser.add_argument("--camera-sampling-rate", type=float)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     output = args.output
