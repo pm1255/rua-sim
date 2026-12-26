@@ -5,12 +5,31 @@ from __future__ import annotations
 import hashlib
 import os
 import platform
+import re
 import tempfile
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 import mujoco as mj
+
+
+def _compile_xml(xml: str) -> mj.MjModel:
+    """Compile RUA-Sim XML with a compatibility fallback for older MuJoCo.
+
+    The sleep flag and per-body sleep attributes are available in newer
+    MuJoCo builds.  LeRobot containers may ship an older wheel, where those
+    attributes are rejected by the XML schema.  Removing only those optional
+    attributes keeps the scene and its dynamics otherwise unchanged.
+    """
+    try:
+        return mj.MjModel.from_xml_string(xml)
+    except ValueError as exc:
+        if "unrecognized attribute: 'sleep'" not in str(exc):
+            raise
+        compatible = re.sub(r'<flag\s+sleep="(?:enable|disable)"\s*/>', "", xml)
+        compatible = re.sub(r'\s+sleep="[^"]+"', "", compatible)
+        return mj.MjModel.from_xml_string(compatible)
 
 
 @dataclass(frozen=True)
@@ -68,7 +87,7 @@ def scene_xml(cfg: SceneConfig) -> str:
 def compile_model(cfg: SceneConfig, cache_dir: Path | None = None) -> mj.MjModel:
     xml = scene_xml(cfg)
     if cache_dir is None:
-        return mj.MjModel.from_xml_string(xml)
+        return _compile_xml(xml)
     # Only this self-contained scene is cached. There are no external assets.
     tag = f"{mj.__version__}:{platform.system()}:{platform.machine()}:"
     key = hashlib.sha256((tag + xml).encode()).hexdigest()
@@ -76,7 +95,7 @@ def compile_model(cfg: SceneConfig, cache_dir: Path | None = None) -> mj.MjModel
     path = cache_dir / f"{key}.mjb"
     if path.is_file():
         return mj.MjModel.from_binary_path(str(path))
-    model = mj.MjModel.from_xml_string(xml)
+    model = _compile_xml(xml)
     with tempfile.TemporaryDirectory(dir=cache_dir) as tmp:
         tmp_path = Path(tmp) / "model.mjb"
         mj.mj_saveModel(model, str(tmp_path))

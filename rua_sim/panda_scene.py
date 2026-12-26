@@ -11,12 +11,25 @@ from __future__ import annotations
 import hashlib
 import os
 import platform
+import re
 import tempfile
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 import mujoco as mj
+
+
+def _compile_xml(xml: str) -> mj.MjModel:
+    """Compile Panda XML and fall back when an older MuJoCo lacks sleep."""
+    try:
+        return mj.MjModel.from_xml_string(xml)
+    except ValueError as exc:
+        if "unrecognized attribute: 'sleep'" not in str(exc):
+            raise
+        compatible = re.sub(r'<flag\s+sleep="(?:enable|disable)"\s*/>', "", xml)
+        compatible = re.sub(r'\s+sleep="[^"]+"', "", compatible)
+        return mj.MjModel.from_xml_string(compatible)
 
 
 @dataclass(frozen=True)
@@ -197,7 +210,7 @@ def scene_xml(config: PandaConfig) -> str:
 def compile_model(config: PandaConfig, cache_dir: Path | None = None) -> mj.MjModel:
     xml = scene_xml(config)
     if cache_dir is None:
-        return mj.MjModel.from_xml_string(xml)
+        return _compile_xml(xml)
     cache_dir.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(
         (f"{mj.__version__}:{platform.system()}:{platform.machine()}:" + xml).encode()
@@ -205,7 +218,7 @@ def compile_model(config: PandaConfig, cache_dir: Path | None = None) -> mj.MjMo
     path = cache_dir / f"panda-{key}.mjb"
     if path.is_file():
         return mj.MjModel.from_binary_path(str(path))
-    model = mj.MjModel.from_xml_string(xml)
+    model = _compile_xml(xml)
     with tempfile.TemporaryDirectory(dir=cache_dir) as tmp:
         tmp_path = Path(tmp) / "model.mjb"
         mj.mj_saveModel(model, str(tmp_path))
