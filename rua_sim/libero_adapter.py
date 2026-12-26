@@ -271,6 +271,21 @@ class LiberoEnvAdapter:
         self._last_reward = float(reward)
         self._last_info = dict(info) if isinstance(info, Mapping) else {}
         self._last_success = self._extract_success(self._last_info)
+        # LIBERO's raw OffScreenRenderEnv does not consistently put the
+        # success flag into ``info``. The official LeRobot wrapper calls
+        # ``check_success`` after every step, so do the same here. This also
+        # prevents a successful task from consuming the remainder of an
+        # action chunk and then being reported as a failure.
+        if not self._last_success:
+            checker = getattr(self.env, "check_success", None)
+            if callable(checker):
+                try:
+                    self._last_success = bool(checker())
+                except Exception:
+                    self._last_success = False
+        if self._last_success:
+            self._last_info["is_success"] = True
+            done = True
         return observation, float(reward), bool(done), self._last_info
 
     def step_chunk(self, actions):
