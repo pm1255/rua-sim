@@ -1,0 +1,38 @@
+{
+  "model": "Fast-RUA-4B-SFT",
+  "hardware": "1x RTX 4090 24GB",
+  "suite": "libero_10",
+  "task_id": 0,
+  "task": "put both the alphabet soup and the tomato sauce in the basket",
+  "measurement_scope": "4-turn real tool-call rollout timing, not a success-rate evaluation",
+  "total_wall_s": 26.86145473201759,
+  "model_generate_s": 26.08169453078881,
+  "processor_preprocess_s": 0.21230865106917918,
+  "tool_execution_s": 0.5499756499193609,
+  "module_share_percent": {
+    "model_generate": 97.0971,
+    "processor_preprocess": 0.7904,
+    "tool_execution_and_env": 2.0475
+  },
+  "turns": [
+    {"turn": 0, "input_tokens": 8292, "new_tokens": 77, "model_generate_s": 5.552362998947501, "tool_exec_s": 0.0015677381306886673},
+    {"turn": 1, "input_tokens": 9033, "new_tokens": 97, "model_generate_s": 6.095554269850254, "tool_exec_s": 0.0007253088988363743},
+    {"turn": 2, "input_tokens": 9603, "new_tokens": 124, "model_generate_s": 7.646489344071597, "tool_exec_s": 0.269820021931082},
+    {"turn": 3, "input_tokens": 10228, "new_tokens": 108, "model_generate_s": 6.787287917919457, "tool_exec_s": 0.2778626489587538}
+  ],
+  "environment_instrumentation": {
+    "env_steps": 33,
+    "physics_substeps": 825,
+    "physics_time_s": 0.09575423109345138,
+    "controller_time_s": 0.20186726259998977,
+    "render_time_s": 0.03545706905424595,
+    "sim_forward_time_s": 0.16369870933704078,
+    "sim_forward_calls": 1650,
+    "render_calls": 66
+  },
+  "warnings": [
+    "The current container lacks causal_conv1d and flash-linear-attention, so the model used PyTorch fallback kernels.",
+    "The agent loop uses the downloaded checkpoint and its system prompt with an instrumented runner because the bundled Fast-RUA source archive was truncated.",
+    "The 4-turn run stopped before task completion and must not be used as an accuracy result."
+  ]
+}
