@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 import mujoco as mj
 
+from .mujoco_compat import copy_data
+
 
 @dataclass(frozen=True)
 class BranchSnapshot:
@@ -58,7 +60,7 @@ class BranchBatch:
             raise ValueError("count must be at least one")
         self._grow(count)
         for data in self._data[:count]:
-            mj.mj_copyData(data, self.model, source)
+            copy_data(mj, data, self.model, source)
         self._count = count
         return self.data
 
@@ -66,7 +68,7 @@ class BranchBatch:
         if not 0 <= index < self._count:
             raise IndexError("branch index is outside the active batch")
         data = mj.MjData(self.model)
-        mj.mj_copyData(data, self.model, self._data[index])
+        copy_data(mj, data, self.model, self._data[index])
         return BranchSnapshot(self.model, data)
 
     def restore(self, snapshot: BranchSnapshot, *, index: int | None = None):
@@ -81,7 +83,7 @@ class BranchBatch:
                 raise IndexError("branch index is outside the active batch")
             targets = [self._data[index]]
         for data in targets:
-            mj.mj_copyData(data, self.model, snapshot.data)
+            copy_data(mj, data, self.model, snapshot.data)
         return self.data if index is None else self._data[index]
 
     def map(self, function, actions=None):

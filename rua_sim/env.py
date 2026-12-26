@@ -12,6 +12,7 @@ import numpy as np
 
 from .scene import SceneConfig, shared_model
 from .trajectory import validate_trajectory
+from .mujoco_compat import copy_data
 
 GOAL = (0.128, -0.055)
 HOME = (0.0, -0.025, 0.145, 0.042)  # x, y, z, half aperture
@@ -104,7 +105,7 @@ class Workcell:
             self._profile[key] = 0
         if seed is not None:
             rng = np.random.default_rng(seed)
-        mj.mj_copyData(self.data, self.model, settled(self.model))
+        copy_data(mj, self.data, self.model, settled(self.model))
         if seed is not None:
             self.data.qpos[6:8] += rng.uniform(-0.025, 0.025, 2)
             mj.mj_forward(self.model, self.data)
@@ -114,13 +115,13 @@ class Workcell:
 
     def snapshot(self) -> Snapshot:
         copy = mj.MjData(self.model)
-        mj.mj_copyData(copy, self.model, self.data)
+        copy_data(mj, copy, self.model, self.data)
         return Snapshot(self.model, copy, self.command, self.lifted, self.turns)
 
     def restore(self, s: Snapshot):
         if s.model is not self.model:
             raise ValueError("Snapshot belongs to another model")
-        mj.mj_copyData(self.data, self.model, s.data)
+        copy_data(mj, self.data, self.model, s.data)
         self.command, self.lifted, self.turns = s.command, s.lifted, s.turns
         return self.state()
 
@@ -262,7 +263,7 @@ class Workcell:
         controls = inverse_kinematics(values)
         branch = source_data if source_data is not None else mj.MjData(self.model)
         if source_data is None:
-            mj.mj_copyData(branch, self.model, self.data)
+            copy_data(mj, branch, self.model, self.data)
         elif getattr(branch, "model", None) is not self.model:
             raise ValueError("source_data belongs to another model")
         trajectory = np.repeat(branch.qpos[None, :], len(controls), axis=0)

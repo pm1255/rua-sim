@@ -12,6 +12,7 @@ import numpy as np
 
 from .panda_scene import PandaConfig, shared_panda_model
 from .trajectory import validate_trajectory
+from .mujoco_compat import copy_data
 
 PANDA_HOME = np.array([0.0, -0.4, 0.0, -2.25, 0.0, 1.85, 0.75, 0.04], dtype=float)
 BLOCK = (0.35, -0.04)
@@ -96,7 +97,7 @@ class PandaWorkcell:
     def reset(self, seed=0):
         for key in self._profile:
             self._profile[key] = 0
-        mj.mj_copyData(self.data, self.model, settled(self.model))
+        copy_data(mj, self.data, self.model, settled(self.model))
         if seed is not None:
             rng = np.random.default_rng(seed)
             self.data.qpos[9:11] += rng.uniform(-0.025, 0.025, 2)
@@ -110,13 +111,13 @@ class PandaWorkcell:
 
     def snapshot(self):
         data = mj.MjData(self.model)
-        mj.mj_copyData(data, self.model, self.data)
+        copy_data(mj, data, self.model, self.data)
         return PandaSnapshot(self.model, data, self.command, self.lifted, self.turns)
 
     def restore(self, snapshot):
         if snapshot.model is not self.model:
             raise ValueError("Snapshot belongs to another model")
-        mj.mj_copyData(self.data, self.model, snapshot.data)
+        copy_data(mj, self.data, self.model, snapshot.data)
         self.command, self.lifted, self.turns = (
             snapshot.command,
             snapshot.lifted,
@@ -298,7 +299,7 @@ class PandaWorkcell:
             raise ValueError("joint chunk must have width 7 or 8")
         branch = source_data if source_data is not None else mj.MjData(self.model)
         if source_data is None:
-            mj.mj_copyData(branch, self.model, self.data)
+            copy_data(mj, branch, self.model, self.data)
         elif getattr(branch, "model", None) is not self.model:
             raise ValueError("source_data belongs to another model")
         if not physics:
