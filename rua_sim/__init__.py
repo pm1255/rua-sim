@@ -15,6 +15,7 @@ from .libero_adapter import (
     Pi05PolicyAdapter,
     make_libero_env,
 )
+from .libero_async import LiberoAsyncChunkExecutor, LiberoAsyncResult
 from .isaac_sim_accel import (
     IsaacSimAccelConfig,
     IsaacSimStepScheduler,
@@ -54,6 +55,8 @@ __all__ = [
     "OptionalDependencyError",
     "Pi05PolicyAdapter",
     "make_libero_env",
+    "LiberoAsyncChunkExecutor",
+    "LiberoAsyncResult",
     "IsaacSimAccelConfig",
     "IsaacSimStepScheduler",
     "IsaacSimTiming",

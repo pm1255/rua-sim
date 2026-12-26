@@ -15,6 +15,7 @@ from typing import Any, Callable, Mapping
 
 
 _ROBOSUITE_MUJOCO_PATCHED = False
+_FORWARD_DEDUP_CLASSES: set[type] = set()
 
 
 def _patch_robosuite_mujoco_compat():
@@ -92,6 +93,63 @@ def _patch_robosuite_mujoco_compat():
     _ROBOSUITE_MUJOCO_PATCHED = True
 
 
+def _enable_forward_dedup(env):
+    """Skip the redundant ``sim.forward`` before a MuJoCo substep.
+
+    Robosuite calls ``sim.forward`` at the top of every control substep even
+    though the preceding ``sim.step`` has already produced a fully forwarded
+    state.  The controller still receives a normal forward call when it needs
+    fresh Jacobians.  The wrapper only consumes the one redundant call after
+    each successful ``sim.step`` and leaves all other forward calls unchanged.
+    """
+
+    current = env
+    seen = set()
+    sim = None
+    for _ in range(4):
+        if current is None or id(current) in seen:
+            break
+        seen.add(id(current))
+        sim = getattr(current, "sim", None)
+        if sim is not None:
+            break
+        current = getattr(current, "env", None)
+    if sim is None:
+        return False
+    cls = type(sim)
+    if cls in _FORWARD_DEDUP_CLASSES:
+        sim._rua_forward_dedup = True
+        return True
+    original_forward = getattr(cls, "forward", None)
+    original_step = getattr(cls, "step", None)
+    if not callable(original_forward) or not callable(original_step):
+        return False
+
+    def dedup_forward(owner, *args, **kwargs):
+        if getattr(owner, "_rua_forward_dedup", False) and getattr(
+            owner, "_rua_skip_forward", False
+        ):
+            owner._rua_skip_forward = False
+            return None
+        return original_forward(owner, *args, **kwargs)
+
+    def mark_after_step(owner, *args, **kwargs):
+        result = original_step(owner, *args, **kwargs)
+        if getattr(owner, "_rua_forward_dedup", False):
+            owner._rua_skip_forward = True
+        return result
+
+    try:
+        setattr(cls, "forward", dedup_forward)
+        setattr(cls, "step", mark_after_step)
+    except Exception:
+        return False
+    _FORWARD_DEDUP_CLASSES.add(cls)
+    sim._rua_forward_dedup = True
+    sim._rua_skip_forward = False
+    return True
+
+
 class OptionalDependencyError(RuntimeError):
     """Raised when an optional LIBERO or policy dependency is unavailable."""
 
@@ -143,6 +201,7 @@ def make_libero_env(
     camera_height: int = 256,
     camera_width: int = 256,
     camera_sampling_rate: float | None = None,
+    deduplicate_forward: bool = False,
     render_mode: str | None = None,
     env_factory: Callable[..., Any] | None = None,
     **kwargs,
@@ -199,6 +258,9 @@ def make_libero_env(
         options["render_mode"] = render_mode
     options.update(kwargs)
     env = OffScreenRenderEnv(**options)
+    if deduplicate_forward:
+        env._rua_forward_dedup_requested = True
+        _enable_forward_dedup(env)
     if camera_sampling_rate is not None:
         if camera_sampling_rate <= 0:
             raise ValueError("camera_sampling_rate must be positive")
@@ -255,6 +317,8 @@ class LiberoEnvAdapter:
             self._last_info = dict(info)
         else:
             self._observation = result
+        if getattr(self.env, "_rua_forward_dedup_requested", False):
+            _enable_forward_dedup(self.env)
         return self._observation
 
     def step(self, action):
@@ -304,6 +368,57 @@ class LiberoEnvAdapter:
             if last[2]:
                 break
         return (*last, executed)
+
+    def step_chunk_fast(self, actions):
+        """Execute a chunk with one lightweight wrapper per raw step.
+
+        LIBERO's raw ``OffScreenRenderEnv.step`` already performs the full
+        controller and MuJoCo update.  The regular adapter additionally copies
+        the info mapping and runs the generic Gym protocol normalization on
+        every substep.  This path keeps the raw observation object, checks
+        LIBERO success at the same substep boundary, and performs the adapter
+        bookkeeping once per chunk.  It preserves the exact raw action and
+        physics sequence.
+        """
+
+        values = tuple(actions)
+        if not values:
+            return self._observation, self._last_reward, False, self._last_info, 0
+        observation = self._observation
+        reward = self._last_reward
+        info = self._last_info
+        done = False
+        executed = 0
+        checker = getattr(self.env, "check_success", None)
+        for action in values:
+            result = self.env.step(action)
+            if not isinstance(result, tuple) or len(result) not in (4, 5):
+                raise RuntimeError("LIBERO environment must return a 4- or 5-tuple from step")
+            if len(result) == 5:
+                observation, reward, terminated, truncated, raw_info = result
+                done = bool(terminated or truncated)
+            else:
+                observation, reward, done, raw_info = result
+                done = bool(done)
+            info = raw_info if isinstance(raw_info, Mapping) else {}
+            executed += 1
+            success = self._extract_success(info)
+            if not success and callable(checker):
+                try:
+                    success = bool(checker())
+                except Exception:
+                    success = False
+            if success:
+                info = dict(info)
+                info["is_success"] = True
+                done = True
+            if done:
+                break
+        self._observation = observation
+        self._last_reward = float(reward)
+        self._last_info = info if isinstance(info, dict) else dict(info)
+        self._last_success = bool(self._extract_success(self._last_info))
+        return observation, float(reward), bool(done), self._last_info, executed
 
     def observe(self):
         for name in ("get_observation", "observe"):
