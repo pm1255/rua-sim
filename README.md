@@ -1,5 +1,9 @@
 # RUA-Sim
 
+> 项目主页：[RUA-Sim · Agentic RL 仿真与推理加速](https://pm1255.github.io/rua-sim/)
+
+主页汇总了 RL 训练链路、轨迹转换、replay buffer、双模式推理、score-centering、仿真器优化，以及当前的 LIBERO 和 Fast-RUA 实测结果。
+
 一个面向 Robot-Use Agent 的 MuJoCo 桌面抓放环境。SCARA 机械臂使用位置伺服、平行双指与真实的接触求解搬运方块。训练进程可复用模型、初始物理状态和离屏相机。只需要状态时，不创建图形上下文。
 
 当前版本是 **v0.3.0**。它在保留 v0.1 SCARA API 和 v0.2 Panda-compatible 7-DOF 环境的同时，加入了面向 RUA 批量执行的 CPU 参考层。Panda 的关节顺序和关节范围遵循公开的 Franka Panda MJCF，碰撞和视觉使用自包含的 primitive 几何体，因此不需要下载网格资产。需要官方高保真外观时，可以把 `rua_sim/panda_scene.py` 的 primitive asset 替换成 MuJoCo Menagerie 的 Panda 资产，先保持关节、质量、碰撞过滤和相机协议不变。
