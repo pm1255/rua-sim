@@ -3,7 +3,10 @@
 The converter keeps the original action sequence available through each
 event's ``action_chunk``.  This is important for off-policy correction and
 score-centering.  Keypoints provide a compact agentic view of the episode,
-while the low-level chunk remains the source of truth for physics replay.
+while the low-level chunk remains the source of truth for physics replay. The
+default conversion keeps direct visual perception. It does not synthesize
+``find`` or ``measure`` tool calls or replace camera frames with geometry
+computed by the converter.
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ class AgenticEvent:
     start_step: int
     end_step: int
     observation_summary: dict[str, Any]
+    observation_frame_keys: list[str]
     action_chunk: list[list[float]]
     reward_sum: float
     terminal: bool
@@ -47,6 +51,8 @@ class AgenticEvent:
     behavior_policy_version: str | None = None
     behavior_mode: str | None = None
     behavior_logprob: float | None = None
+    perception_mode: str = "direct_image"
+    perception_tools: list[str] = field(default_factory=list)
 
     @property
     def length(self) -> int:
@@ -96,6 +102,20 @@ def _state_summary(observation: Mapping[str, Any]) -> dict[str, Any]:
     return summary
 
 
+def _frame_keys(observation: Mapping[str, Any]) -> list[str]:
+    """Return references to original visual observations.
+
+    The replay buffer can use these keys to load the original frames from its
+    observation store. The converter does not serialize or alter image data.
+    """
+
+    return [
+        str(key)
+        for key in observation
+        if any(token in str(key).lower() for token in ("image", "rgb", "depth"))
+    ]
+
+
 def _position_changes(
     previous: Mapping[str, Any],
     current: Mapping[str, Any],
@@ -132,13 +152,18 @@ def convert_episode(
     gripper_index: int = -1,
     gripper_threshold: float = 0.25,
     object_motion_threshold: float = 0.015,
+    perception_mode: str = "direct_image",
+    perception_tools: Sequence[str] | None = None,
+    include_state_summary: bool = False,
 ) -> AgenticTrace:
     """Convert a low-level episode into event-level agentic records.
 
     Boundaries are created by explicit phase metadata, gripper transitions,
     meaningful object motion, and the terminal step.  The converter is
     deliberately deterministic so demonstrations can be regenerated without
-    inventing hidden reasoning or tool calls.
+    inventing hidden reasoning or perception tool calls. By default, original
+    camera frames remain the model's perception source. Numeric state summaries
+    can be enabled explicitly when they were part of the original policy input.
     """
 
     normalized: list[EpisodeStep] = []
@@ -196,13 +221,18 @@ def convert_episode(
                 event_type=boundaries[start],
                 start_step=start,
                 end_step=end,
-                observation_summary=_state_summary(first.observation),
+                observation_summary=(
+                    _state_summary(first.observation) if include_state_summary else {}
+                ),
+                observation_frame_keys=_frame_keys(first.observation),
                 action_chunk=[_as_float_list(step.action) for step in segment],
                 reward_sum=float(sum(step.reward for step in segment)),
                 terminal=bool(segment[-1].done),
                 behavior_policy_version=next(iter(behavior_versions), None),
                 behavior_mode=next(iter(behavior_modes), None),
                 behavior_logprob=float(sum(logprobs)) if logprobs else None,
+                perception_mode=perception_mode,
+                perception_tools=list(perception_tools or ()),
             )
         )
     success = any(event.event_type == "success" for event in events)
