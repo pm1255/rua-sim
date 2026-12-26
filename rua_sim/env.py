@@ -265,6 +265,18 @@ class Workcell:
             mj.mj_copyData(branch, self.model, self.data)
         elif getattr(branch, "model", None) is not self.model:
             raise ValueError("source_data belongs to another model")
+        trajectory = np.repeat(branch.qpos[None, :], len(controls), axis=0)
+        if not physics:
+            trajectory[:, :6] = controls
+            branch.qpos[:] = trajectory[-1]
+            mj.mj_forward(self.model, branch)
+            return {
+                "qpos": branch.qpos.copy(),
+                "qvel": branch.qvel.copy(),
+                "tcp": branch.site("tcp").xpos.copy(),
+                "trajectory": trajectory,
+                "time": float(branch.time),
+            }
         samples = []
         for control in controls:
             branch.ctrl[:] = control

@@ -196,6 +196,44 @@ with AsyncChunkExecutor(env, workers=2) as runner:
 作为加速路径。这个接口不会替调用方管理 LLM 上下文，是否删除历史和如何
 重新推理由 `replan` 回调负责。
 
+如果需要把预测状态直接转成图像，使用独立的预览渲染线程。它拥有自己的
+`MjData` 和相机上下文，不会和真实环境的相机线程冲突。
+
+```python
+from rua_sim import AsyncPreviewRenderer
+
+renderer = AsyncPreviewRenderer(env.model)
+try:
+    frame_future = renderer.submit(
+        result.prediction,
+        camera="front",
+        width=256,
+        height=256,
+        stride=2,
+        frame_callback=write_frame,
+    )
+    frame_future.result()
+finally:
+    renderer.close()
+```
+
+Linux/EGL 默认使用后台渲染线程。macOS 的 CGL 上下文要求在主线程创建，
+因此 `AsyncPreviewRenderer` 在 macOS 默认回退到调用线程，仍然保持独立的
+状态和相机，不会与真实环境共享可变数据。
+
+接触密集的片段可以使用检查点执行。它只预测一次完整 chunk，然后在每个
+检查点比较真实状态和预测状态，偏差过大时提前停止当前 chunk。这样不会
+因为缩短检查点而重复整段预测。
+
+```python
+results = runner.execute_joint_chunk_adaptive(
+    joint_chunk,
+    checkpoint=8,
+    threshold=0.03,
+    replan=lambda actual_state: policy(actual_state),
+)
+```
+
 `ActiveSet` 当前只做保守查询，不直接修改共享模型的碰撞过滤或休眠标志。这样可以先验证“局部物体集合”与完整 MuJoCo 接触结果的一致性，再根据 GPU 基准增加选择性渲染和碰撞对过滤。`bench-gpu` 已提供 MuJoCo Warp 的 CUDA Graph 批量参考路径，在线视觉闭环和多卡调度仍需继续接入。
 
 本机 v0.3 快速基准见 [v3-benchmark.json](results/v3-benchmark.json)。本次 4 个 Panda 质量试验全部成功，4 分支复制和连续队列均通过。该文件记录的是 Apple Silicon CPU 参考结果，不能替代 4×4090 的吞吐、显存和多卡通信测试。

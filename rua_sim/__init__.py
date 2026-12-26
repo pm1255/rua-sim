@@ -22,7 +22,7 @@ from .isaac_sim_accel import (
     enable_gpu_dynamics,
 )
 from .scheduler import ContinuousRolloutScheduler
-from .speculative import AsyncChunkExecutor, SpeculativeResult
+from .speculative import AsyncChunkExecutor, AsyncPreviewRenderer, SpeculativeResult
 from .scene import SceneConfig
 from .trace import TraceCollector
 from .trajectory import quintic_blend, resample_keyframes, validate_trajectory
@@ -60,6 +60,7 @@ __all__ = [
     "enable_gpu_dynamics",
     "ContinuousRolloutScheduler",
     "AsyncChunkExecutor",
+    "AsyncPreviewRenderer",
     "SpeculativeResult",
     "TraceCollector",
     "quintic_blend",

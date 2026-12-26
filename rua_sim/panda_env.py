@@ -301,6 +301,22 @@ class PandaWorkcell:
             mj.mj_copyData(branch, self.model, self.data)
         elif getattr(branch, "model", None) is not self.model:
             raise ValueError("source_data belongs to another model")
+        if not physics:
+            trajectory = np.repeat(branch.qpos[None, :], len(values), axis=0)
+            trajectory[:, :7] = values[:, :7]
+            if values.shape[1] == 8:
+                trajectory[:, 7:9] = values[:, 7, None]
+            else:
+                trajectory[:, 7:9] = branch.qpos[7]
+            branch.qpos[:] = trajectory[-1]
+            mj.mj_forward(self.model, branch)
+            return {
+                "qpos": branch.qpos.copy(),
+                "qvel": branch.qvel.copy(),
+                "tcp": branch.site(self._site).xpos.copy(),
+                "trajectory": trajectory,
+                "time": float(branch.time),
+            }
         gap = float(branch.qpos[7])
         samples = []
         for target in values:

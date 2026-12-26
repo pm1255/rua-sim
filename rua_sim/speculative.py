@@ -10,9 +10,12 @@ from __future__ import annotations
 
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
+import platform
 from time import perf_counter
 
 import numpy as np
+
+from .trajectory import validate_trajectory
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,133 @@ class SpeculativeResult:
             "execution_seconds": float(self.execution_seconds),
             "next_action_ready": self.next_action is not None,
         }
+
+
+class AsyncPreviewRenderer:
+    """Dedicated rendering thread for predicted qpos trajectories.
+
+    The renderer owns its own ``MjData`` and ``Camera``. This avoids using a
+    live environment camera from the prediction worker, which would violate
+    the camera thread-affinity contract. A callback can consume frames without
+    retaining a whole chunk in memory.
+    """
+
+    def __init__(self, model, *, threaded=None):
+        self.model = model
+        # macOS CGL contexts must be created and used on the main thread. Linux
+        # EGL contexts can safely use the dedicated worker used by this class.
+        self.threaded = platform.system() != "Darwin" if threaded is None else bool(threaded)
+        self._pool = (
+            ThreadPoolExecutor(max_workers=1, thread_name_prefix="rua-preview")
+            if self.threaded
+            else None
+        )
+        self._camera = None
+        self._data = None
+        self._closed = False
+        if not self.threaded:
+            self._init_context()
+
+    def _init_context(self):
+        if self._camera is None:
+            from .camera import Camera
+            import mujoco as mj
+
+            self._camera = Camera(self.model)
+            self._data = mj.MjData(self.model)
+
+    def submit(
+        self,
+        prediction,
+        *,
+        camera="front",
+        width=384,
+        height=288,
+        depth=False,
+        mode="layered",
+        stride=1,
+        frame_callback=None,
+    ):
+        """Render a predicted qpos trajectory on the dedicated worker."""
+
+        if self._closed:
+            raise RuntimeError("renderer is closed")
+        if type(stride) is not int or stride < 1:
+            raise ValueError("stride must be a positive integer")
+        trajectory = validate_trajectory(prediction["trajectory"])
+        if trajectory.shape[1] != self.model.nq:
+            raise ValueError("prediction trajectory width must equal model.nq")
+        trajectory = trajectory.copy()
+        arguments = (
+            trajectory,
+            camera,
+            int(width),
+            int(height),
+            bool(depth),
+            mode,
+            int(stride),
+            frame_callback,
+        )
+        if self.threaded:
+            return self._pool.submit(self._render, *arguments)
+        future = Future()
+        try:
+            future.set_result(self._render(*arguments))
+        except BaseException as exc:
+            future.set_exception(exc)
+        return future
+
+    def _render(
+        self,
+        trajectory,
+        camera,
+        width,
+        height,
+        depth,
+        mode,
+        stride,
+        frame_callback,
+    ):
+        self._init_context()
+        import mujoco as mj
+
+        frames = [] if frame_callback is None else None
+        indices = range(0, len(trajectory), stride)
+        count = 0
+        for index in indices:
+            self._data.qpos[:] = trajectory[index]
+            mj.mj_forward(self.model, self._data)
+            frame = self._camera.capture(
+                self._data, camera, width, height, depth, mode
+            )
+            if frame_callback is None:
+                frames.append(frame)
+            else:
+                frame_callback(frame, index)
+            count += 1
+        return frames if frame_callback is None else count
+
+    def _close_worker(self):
+        if self._camera is not None:
+            self._camera.close()
+            self._camera = None
+            self._data = None
+
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        if self.threaded:
+            self._pool.submit(self._close_worker).result()
+            self._pool.shutdown(wait=True)
+        else:
+            self._close_worker()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
 
 
 class AsyncChunkExecutor:
@@ -139,6 +269,155 @@ class AsyncChunkExecutor:
             task_space=True,
             **kwargs,
         )
+
+    def execute_joint_chunk_adaptive(
+        self,
+        targets,
+        *,
+        checkpoint=8,
+        threshold=0.03,
+        next_policy=None,
+        preview_callback=None,
+        replan=None,
+        physics=True,
+        **kwargs,
+    ):
+        """Execute a joint chunk in checkpoints and stop on large deviation.
+
+        Shorter checkpoints detect contact errors earlier, at the cost of more
+        snapshots and deviation checks. The returned list contains one result
+        per executed checkpoint. If a checkpoint is rejected, execution stops
+        and its ``next_action`` comes from ``replan`` when supplied.
+        """
+
+        values = validate_trajectory(targets)
+        if values.shape[1] not in (7, 8):
+            raise ValueError("joint chunk must have width 7 or 8")
+        if type(checkpoint) is not int or checkpoint < 1:
+            raise ValueError("checkpoint must be a positive integer")
+        return self._execute_adaptive(
+            values,
+            checkpoint=checkpoint,
+            threshold=threshold,
+            next_policy=next_policy,
+            preview_callback=preview_callback,
+            replan=replan,
+            physics=physics,
+            task_space=False,
+            **kwargs,
+        )
+
+    def execute_task_chunk_adaptive(
+        self,
+        targets,
+        *,
+        checkpoint=8,
+        threshold=0.03,
+        next_policy=None,
+        preview_callback=None,
+        replan=None,
+        physics=True,
+        **kwargs,
+    ):
+        """SCARA counterpart of :meth:`execute_joint_chunk_adaptive`."""
+
+        values = validate_trajectory(targets, width=4)
+        if type(checkpoint) is not int or checkpoint < 1:
+            raise ValueError("checkpoint must be a positive integer")
+        return self._execute_adaptive(
+            values,
+            checkpoint=checkpoint,
+            threshold=threshold,
+            next_policy=next_policy,
+            preview_callback=preview_callback,
+            replan=replan,
+            physics=physics,
+            task_space=True,
+            **kwargs,
+        )
+
+    def _execute_adaptive(
+        self,
+        values,
+        *,
+        checkpoint,
+        threshold,
+        next_policy,
+        preview_callback,
+        replan,
+        physics,
+        task_space,
+        **kwargs,
+    ):
+        """Predict once, then compare each real segment with its preview."""
+
+        if not np.isfinite(threshold) or threshold < 0:
+            raise ValueError("threshold must be finite and non-negative")
+        prediction_future = self._submit_preview(values, task_space=task_space)
+        next_future: Future | None = None
+        if next_policy is not None:
+
+            def infer_next():
+                prediction = prediction_future.result()
+                if preview_callback is not None:
+                    preview_callback(prediction)
+                return next_policy(prediction)
+
+            next_future = self._pool.submit(infer_next)
+        elif preview_callback is not None:
+            next_future = self._pool.submit(
+                lambda: preview_callback(prediction_future.result())
+            )
+
+        prediction = None
+        prediction_seconds = 0.0
+        results = []
+        for start in range(0, len(values), checkpoint):
+            end = min(len(values), start + checkpoint)
+            started = perf_counter()
+            if task_space:
+                actual_state = self.env.execute_task_chunk(
+                    values[start:end], physics=physics, **kwargs
+                )
+            else:
+                actual_state = self.env.execute_joint_chunk(
+                    values[start:end], physics=physics, **kwargs
+                )
+            execution_seconds = perf_counter() - started
+            if prediction is None:
+                prediction = prediction_future.result()
+                prediction_seconds = float(prediction.pop("prediction_seconds", 0.0))
+            predicted_q = prediction["trajectory"][end - 1]
+            deviation = float(
+                np.linalg.norm(np.asarray(self.env.data.qpos) - predicted_q)
+            )
+            accepted = deviation <= float(threshold)
+            checkpoint_prediction = dict(prediction)
+            checkpoint_prediction["qpos"] = predicted_q.copy()
+            checkpoint_prediction["trajectory"] = prediction["trajectory"][:end]
+            next_action = None
+            if not accepted:
+                if next_future is not None and not next_future.done():
+                    next_future.cancel()
+                if replan is not None:
+                    next_action = replan(actual_state)
+            elif end == len(values) and next_future is not None and next_policy is not None:
+                next_action = next_future.result()
+            result = SpeculativeResult(
+                prediction=checkpoint_prediction,
+                actual_state=actual_state,
+                deviation=deviation,
+                threshold=float(threshold),
+                accepted=accepted,
+                replan_required=not accepted,
+                next_action=next_action,
+                prediction_seconds=prediction_seconds,
+                execution_seconds=execution_seconds,
+            )
+            results.append(result)
+            if not accepted:
+                break
+        return results
 
     def _execute(
         self,

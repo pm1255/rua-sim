@@ -1,8 +1,12 @@
+import os
+import platform
+
 import numpy as np
 import pytest
 
 from rua_sim import (
     AsyncChunkExecutor,
+    AsyncPreviewRenderer,
     PandaRolloutPool,
     PandaWorkcell,
     Workcell,
@@ -130,4 +134,25 @@ def test_async_dynamic_preview_matches_the_same_chunk():
         result = runner.execute_joint_chunk(chunk, threshold=1e-9, physics=True)
     assert result.accepted
     assert result.deviation == pytest.approx(0.0, abs=1e-12)
+
+
+@pytest.mark.skipif(
+    os.getenv("RUA_TEST_GL") != "1" or platform.system() == "Darwin",
+    reason="Requires Linux offscreen OpenGL for the threaded preview renderer",
+)
+def test_async_preview_renderer_uses_a_dedicated_context():
+    env = PandaWorkcell(seed=0)
+    start = np.asarray(env.command)
+    prediction = env.predict_joint_chunk(np.tile(start, (2, 1)))
+    frames = []
+    with AsyncPreviewRenderer(env.model) as renderer:
+        future = renderer.submit(
+            prediction,
+            width=64,
+            height=64,
+            mode="flat",
+            frame_callback=lambda frame, index: frames.append((index, frame["rgb"].shape)),
+        )
+        assert future.result() == 2
+    assert frames == [(0, (64, 64, 3)), (1, (64, 64, 3))]
 
